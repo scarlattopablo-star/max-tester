@@ -153,7 +153,10 @@ export function armarAvisos({ acciones = [], contacto = {}, texto = "", chatId =
       if (!accionAvisa(a)) continue;
       const d = a.resultado?.derivacion || a.input || {};
       const link = linkA(d.telefono);
-      avisos.push((d.motivo === "pide_humano"
+      avisos.push((d.motivo === "cubreasientos"
+        // Pedido de Pablo (7 dic 2026): todo lo de cubreasientos lo atiende el equipo.
+        ? ["🪑 CONSULTA DE CUBREASIENTOS — atendela vos", d.resumen ? `📝 ${d.resumen}` : "", lineaCliente, `💬 Entrá a la conversación: ${link}`]
+        : d.motivo === "pide_humano"
         ? ["🙋 UN CLIENTE PIDE HABLAR CON UN ASESOR", d.resumen ? `📝 ${d.resumen}` : "", lineaCliente, `💬 Entrá a la conversación: ${link}`]
         : ["❓ MAX NO PUDO RESOLVER — necesita un asesor", `Motivo: ${d.motivo || "otro"}${d.resumen ? ` · ${d.resumen}` : ""}`, lineaCliente, `💬 Entrá a la conversación: ${link}`]
       ).filter(Boolean).join("\n"));

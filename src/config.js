@@ -274,6 +274,25 @@ export const PEDIR_VEHICULO = `¿Para qué marca y modelo de auto es? Así te co
 // que Max ya dijo queda peor que no decirlo.
 export const AVISO_PASO_ASESOR = `Te paso con un asesor para que te confirme si lo podemos hacer y el precio exacto.`;
 
+// ───────────────────────────────────────────────────────────────────
+// CUBREASIENTOS: TODO AL EQUIPO (pedido de Pablo, 7 dic 2026).
+// "Todo lo que refiere a cubreasientos lo derive al equipo y si es urgente que pase
+// el número de teléfono fijo para que llamen."
+// Max ya NO asesora, cotiza, muestra ni vende cubreasientos (ninguna línea, ni
+// colocación ni turnos): ante cualquier consulta de cubreasientos el CÓDIGO contesta
+// este texto fijo y le avisa al equipo. Las reglas viejas de cubreasientos quedan en
+// cerebro.js pero no corren. Para volver a como estaba antes sin tocar código:
+// cargar CUBREASIENTOS_AL_EQUIPO=0 en Render.
+// ✏️ Los textos son editables acá.
+// ───────────────────────────────────────────────────────────────────
+export const cubreasientosAlEquipoActivo = () => process.env.CUBREASIENTOS_AL_EQUIPO !== "0";
+export const TELEFONO_URGENCIAS = "2901 5588";
+export const AVISO_CUBREASIENTO_AL_EQUIPO = `Las consultas de cubreasientos las atiende directamente nuestro equipo de ventas. Ya le pasé tu consulta a un asesor, que se va a comunicar con vos a la brevedad.
+
+Si es urgente, podés llamarnos al teléfono fijo ${TELEFONO_URGENCIAS}.`;
+// Si el cliente insiste y el equipo ya fue avisado hace poco: no se le repite todo.
+export const AVISO_CUBREASIENTO_YA_DERIVADO = `Tu consulta de cubreasientos ya la tiene nuestro equipo de ventas y un asesor se va a comunicar con vos. Si es urgente, podés llamarnos al teléfono fijo ${TELEFONO_URGENCIAS}.`;
+
 // CUBREASIENTOS EN STOCK QUE NO ESTÁN EN MERCADO LIBRE (pedido de Pablo, 19 nov 2026).
 // La lista de autos está en src/stock_sin_publicar.js. Sin precio: lo da el asesor.
 // ✏️ Editable acá.

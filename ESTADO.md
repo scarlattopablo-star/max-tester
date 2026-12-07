@@ -20,7 +20,26 @@ webhook `/webhook` montado desde `web.js` con `WA_PROVIDER=meta`).
 Ya no hay QR ni sesión que revincular. Todo lo que este archivo diga más abajo sobre Baileys,
 QR, `WHATSAPP_ON` o revinculación es **historia, no instrucciones**.
 
-## 🚨 SESIÓN 19 nov — LOS AVISOS AL EQUIPO ESTUVIERON MUDOS ~2 MESES (LO MÁS NUEVO)
+## 🪑 SESIÓN 7 dic — CUBREASIENTOS: TODO AL EQUIPO + NÚMERO DE AVISOS NUEVO (LO MÁS NUEVO)
+
+- **Pedido de Pablo:** "todo lo que refiere a cubreasientos lo derive al equipo y si es urgente
+  que pase el número de teléfono fijo para que llamen" (2901 5588).
+- **Qué hace Max ahora:** ante cualquier consulta de cubreasientos (líneas, precios, colores,
+  colocación, turnos) NO cotiza, NO muestra fotos y NO vende. El CÓDIGO contesta un texto fijo
+  (`AVISO_CUBREASIENTO_AL_EQUIPO` en `config.js`, con el teléfono fijo para urgencias) y le manda
+  al equipo el aviso "🪑 CONSULTA DE CUBREASIENTOS" con lo que escribió el cliente y el link al chat.
+  Un aviso por charla cada 3 h. Alfombras, volantes, cubreautos y accesorios siguen igual.
+  Reclamos, "quiero hablar con alguien" y comprobantes de transferencia siguen su camino de siempre.
+- **Dónde:** `cerebro.js` → `herramientaDeCubreasiento` (frena las herramientas) y
+  `cubreasientosAlEquipo` (arma la respuesta y la derivación). Las reglas viejas de cubreasientos
+  quedan en el código pero no corren.
+- **Volver atrás sin tocar código:** `CUBREASIENTOS_AL_EQUIPO=0` en Render.
+- **Número de avisos:** el equipo pasó el **098 076 287** → `NUMERO_AVISOS=59898076287` en Render
+  (reemplaza al 096 895 164, que rebotaba con 131026 desde septiembre). Los avisos salen por la
+  plantilla `aviso_equipo_max`: ese celular NO necesita escribirle a Max para recibirlos.
+- **Pruebas:** `src/cubreasientos_al_equipo.test.mjs` y `test_cubreasientos_al_equipo_e2e.mjs` (IA real, queda solo en la Mac).
+
+## 🚨 SESIÓN 19 nov — LOS AVISOS AL EQUIPO ESTUVIERON MUDOS ~2 MESES
 
 - **Hallazgo:** `/api/estado` → `avisos.ok:false`, **470 rebotes seguidos** (code 131026 "Message
   undeliverable"), `ultimoOk:null` desde el arranque del 27 oct. Probablemente roto desde el **18 sep**

@@ -5,7 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
-import { NEGOCIO, proveedorIA, ASISTENTE, ENVIOS, CUBREASIENTOS, AVISO_COLOCACION, AVISO_ENVIO, PLAZO_ENVIO, AVISO_DISPONIBILIDAD, AVISO_AGOTADO, AVISO_AGOTADO_ALFOMBRA, AVISO_ALFOMBRA_NO_DISPONIBLE, AVISO_ALFOMBRA_YUAN_PRO, AVISO_ALFOMBRA_YUAN_PRO_HIBRIDA, AVISO_CUBREASIENTO_NO_DISPONIBLE, AVISO_DEMORA, TEXTO_MATERIAL_EXCLUSIVO, MUESTRA_COLORES, TELEFONO_CONSULTAS, ALFOMBRAS_ENTRANDO, AVISO_ALFOMBRA_ENTRANDO, AVISO_A_MEDIDA, AVISO_PASO_ASESOR, AVISO_STOCK_SIN_PUBLICAR, PEDIR_VEHICULO, NO_HACEMOS, FRASE_CONSULTO, DIAS_CERRADO, tiendaMLPorModelo } from "./config.js";
+import { cubreasientosAlEquipoActivo, AVISO_CUBREASIENTO_AL_EQUIPO, AVISO_CUBREASIENTO_YA_DERIVADO, TELEFONO_URGENCIAS, NEGOCIO, proveedorIA, ASISTENTE, ENVIOS, CUBREASIENTOS, AVISO_COLOCACION, AVISO_ENVIO, PLAZO_ENVIO, AVISO_DISPONIBILIDAD, AVISO_AGOTADO, AVISO_AGOTADO_ALFOMBRA, AVISO_ALFOMBRA_NO_DISPONIBLE, AVISO_ALFOMBRA_YUAN_PRO, AVISO_ALFOMBRA_YUAN_PRO_HIBRIDA, AVISO_CUBREASIENTO_NO_DISPONIBLE, AVISO_DEMORA, TEXTO_MATERIAL_EXCLUSIVO, MUESTRA_COLORES, TELEFONO_CONSULTAS, ALFOMBRAS_ENTRANDO, AVISO_ALFOMBRA_ENTRANDO, AVISO_A_MEDIDA, AVISO_PASO_ASESOR, AVISO_STOCK_SIN_PUBLICAR, PEDIR_VEHICULO, NO_HACEMOS, FRASE_CONSULTO, DIAS_CERRADO, tiendaMLPorModelo } from "./config.js";
 import { solicitarTurno } from "./agenda.js";
 import { stockSinPublicar, resumenParaEquipo } from "./stock_sin_publicar.js";
 import { registrarPedido } from "./pedidos.js";
@@ -1061,6 +1061,87 @@ function esConsultaDeCubreasiento(consulta) {
   return /capiton|neopren|tapiceri|eco ?cuero|cuero ecolog/.test(_normTxt(consulta));
 }
 
+// ── CUBREASIENTOS: TODO AL EQUIPO (pedido de Pablo, 7 dic 2026) ──────────────
+// ¿El texto se refiere a cubreasientos? Se le saca el nombre del negocio ("La Casa del
+// Cubreasiento") y las notas del sistema (el anuncio dice "cubreasientos" aunque el
+// cliente pregunte por una alfombra).
+const _RE_CUBREASIENTO = /cubre\s*asientos?|fundas?\s+(?:de\s+|para\s+)?(?:los\s+|el\s+|mis\s+)?asientos?|\bbutacas?\b|capiton|eco\s*cuero|cuero\s+sport|cuero\s+automotriz|tapiceri/;
+export function hablaDeCubreasientos(texto) {
+  const t = _normTxt(sinNotasDelSistema(texto)).replace(/(la\s+)?casa\s+del?\s+cubre\s*asientos?/g, " ");
+  return _RE_CUBREASIENTO.test(t);
+}
+
+// ¿Esta llamada a una herramienta es por un cubreasiento? Si lo es, no corre: el
+// sistema deriva al equipo. Quedan afuera "derivar_a_humano" (un reclamo sigue su
+// camino) y "confirmar_transferencia" (plata que ya entró no se frena).
+function herramientaDeCubreasiento(nombre, input, ctx) {
+  if (nombre === "derivar_a_humano" || nombre === "confirmar_transferencia") return false;
+  // Las muestras y descripciones de las líneas, y los turnos (solo hay turno para
+  // colocar cubreasientos), son siempre de cubreasientos.
+  if (MUESTRAN_LINEAS.has(nombre) || nombre === "solicitar_turno") return true;
+  const delInput = Object.values(input || {}).filter((v) => typeof v === "string").join(" ");
+  if (BUSCAN_CATALOGO.has(nombre)) {
+    const cat = nombreCategoria(delInput);
+    if (cat) return cat === "cubreasiento";
+    // Buscó solo el auto ("hilux"): manda lo que pidió el cliente.
+    return hablaDeCubreasientos(delInput) || hablaDeCubreasientos(ctx._ultimoUsuario);
+  }
+  return hablaDeCubreasientos(delInput);
+}
+
+// Un aviso al equipo por charla cada 3 h (lo mismo que dura la pausa al derivar): si
+// el cliente sigue escribiendo, no se le llena el WhatsApp al asesor.
+const _cubreasientoDerivado = new Map(); // chatId -> ms
+const _VENTANA_CUBREASIENTO_MS = 3 * 60 * 60 * 1000;
+export function _olvidarCubreasientosDerivados() { _cubreasientoDerivado.clear(); }
+
+// Cierre del turno: si la consulta era de cubreasientos, la respuesta es el texto fijo
+// (con el teléfono fijo para urgencias) y el equipo recibe el aviso. De lo que escribió
+// Max se conserva solo lo que NO habla de cubreasientos (un saludo, el horario, otro
+// producto que también pidió, con sus fotos).
+function cubreasientosAlEquipo(r, ctx = {}) {
+  if (!cubreasientosAlEquipoActivo()) return r;
+  const turno = ctx._turno || {};
+  if (!turno.cubreasientoAlEquipo && !hablaDeCubreasientos(ctx._ultimoUsuario)) return r;
+  const acciones = r.acciones || [];
+  // Plata que ya entró: lo sigue el flujo de comprobantes, que ya avisa al equipo.
+  if (acciones.some((a) => a.herramienta === "confirmar_transferencia" && a.resultado?.ok !== false)) return r;
+  const derivaciones = acciones.filter((a) => a.herramienta === "derivar_a_humano" && a.resultado?.ok && !a.resultado.pendiente);
+  // Reclamo, mayorista o pidió una persona: ya va al equipo con su propio aviso.
+  if (derivaciones.some((a) => DERIVACION_DIRECTA.has(String(a.input?.motivo || "")))) return r;
+
+  const otroProducto = acciones.some((a) => BUSCAN_CATALOGO.has(a.herramienta)
+    && (a.resultado?.ok === true || a.resultado?.encontrado === true || (a.resultado?.fotos || []).length));
+  // Lo que se le borra a Max: todo lo que hable de cubreasientos, del asesor o del
+  // teléfono (va en el texto fijo). Si NO atendió otro producto, también cualquier
+  // precio o pregunta por el auto: en ese turno no había nada más que contestar.
+  const deCubreasientos = /cubre\s*asiento|funda|butaca|capiton|eco\s*cuero|sport|tapicer|\btela\b|costura|asesor|compa[ñn]er|vendedor|equipo|colocaci|\bturno\b|urgen|2\s?901|llam[aáeé]/i;
+  const deVenta = /\$\s?\d|precio|marca|modelo|veh[ií]culo|\bauto\b|\ba[ñn]o\b/i;
+  const crudo = String(r.texto || "").replace(AVISO_DEMORA, "").replace(RESPUESTA_FALLBACK, "").replace(FRASE_CONSULTO, "");
+  let resto = _sacarOraciones(crudo, deCubreasientos);
+  if (!otroProducto) resto = _sacarOraciones(resto, deVenta);
+  const clave = ctx.chatId || "";
+  const hace = clave ? Date.now() - (_cubreasientoDerivado.get(clave) || 0) : Infinity;
+  const yaAvisado = hace < _VENTANA_CUBREASIENTO_MS;
+  if (yaAvisado) {
+    // El equipo ya tiene el aviso de esta charla: no se manda otro.
+    for (const a of derivaciones) a.resultado = { ok: false, motivo: "cubreasiento_ya_derivado" };
+  } else {
+    for (const a of derivaciones) a.resultado = { ok: false, motivo: "duplicada" };
+    const dijo = sinNotasDelSistema(ctx.dichoPorElCliente || ctx._ultimoUsuario || "").replace(/\s+/g, " ").trim().slice(-300);
+    const input = { motivo: "cubreasientos", resumen: `Max ya no cotiza ni vende cubreasientos: atendé vos al cliente. Lo que escribió: "${dijo}"` };
+    acciones.push({ herramienta: "derivar_a_humano", input, resultado: registrarDerivacion(input) });
+    if (clave) _cubreasientoDerivado.set(clave, Date.now());
+  }
+  return {
+    ...r,
+    texto: [resto, yaAvisado ? AVISO_CUBREASIENTO_YA_DERIVADO : AVISO_CUBREASIENTO_AL_EQUIPO].filter(Boolean).join("\n\n"),
+    acciones,
+    imagenesEnviar: otroProducto ? r.imagenesEnviar : [],
+    videosEnviar: otroProducto ? r.videosEnviar : [],
+  };
+}
+
 // Busca lo mismo, pero entre las publicaciones AGOTADAS (pausadas o en cero). Sirve
 // para distinguir el producto que se agotó y va a volver —donde Max ofrece avisarle—
 // del que directamente no trabajamos. Devuelve el primero, o null.
@@ -1388,7 +1469,14 @@ ${medios}
 function systemPromptEstatico() {
   return `Te llamás ${ASISTENTE} y trabajás en el equipo de atención de "${NEGOCIO.nombre}", una tienda de accesorios para autos en Montevideo, Uruguay. Atendés por WhatsApp.
 
-# ⛔⛔ REGLA N°0 — PROHIBIDO INVENTAR (está POR ENCIMA de todas las demás reglas)
+${cubreasientosAlEquipoActivo() ? `# 🪑 CUBREASIENTOS: LOS ATIENDE EL EQUIPO, NO VOS (decisión del dueño, 7 dic 2026 — PISA cualquier otra regla de estas instrucciones que hable de cubreasientos)
+Desde hoy vos NO asesorás, NO cotizás, NO mostrás fotos, videos ni colores, NO describís materiales y NO vendés ni cobrás CUBREASIENTOS: ninguna línea (eco cuero, capitoneado, tela de tapicería, cuero Sport), ni su colocación, ni turnos. Todo lo que más abajo explica cómo presentar, cotizar o cerrar cubreasientos quedó SIN EFECTO.
+- Ante CUALQUIER mensaje que se refiera a cubreasientos, el SISTEMA le contesta al cliente con un texto fijo (que su consulta pasó al equipo de ventas y que, si es urgente, llame al teléfono fijo ${TELEFONO_URGENCIAS}) y le avisa al equipo. Eso lo hace el sistema solo.
+- Vos: ⛔ no escribas precios, líneas, colores ni materiales de cubreasientos; ⛔ no le pidas el auto; ⛔ no llames herramientas por cubreasientos ni "derivar_a_humano"; ⛔ no repitas el texto del sistema ni el teléfono. Como mucho, un saludo corto.
+- Si en el mismo mensaje pregunta ADEMÁS por otro producto (alfombras, cubre volantes, cubreautos, accesorios), atendé ese producto como siempre y no digas nada de los cubreasientos.
+- Todo lo que NO es cubreasientos lo seguís atendiendo vos igual que antes.
+
+` : ""}# ⛔⛔ REGLA N°0 — PROHIBIDO INVENTAR (está POR ENCIMA de todas las demás reglas)
 Es la regla más importante de todas. El dueño te la puso porque le prometiste a un cliente algo que el negocio NO hace (le dijiste que le hacíamos una ALFOMBRA A MEDIDA — eso no existe). Un producto o un servicio inventado le hace perder plata y credibilidad al negocio.
 - SOLO EXISTE lo que está escrito en estas instrucciones o lo que te devuelven las herramientas. NADA MÁS. Si un producto, servicio, material, color, medida, plazo, stock, garantía, descuento, forma de envío o sucursal no aparece acá ni te lo devolvió una herramienta, entonces PARA VOS NO EXISTE.
 - ⛔ NUNCA afirmes que hacemos, fabricamos, conseguimos, encargamos, adaptamos, arreglamos o traemos algo "de memoria", por lógica o porque suena razonable. Aunque parezca obvio que un negocio así lo haría: si no está escrito, NO lo digas.
@@ -2279,6 +2367,16 @@ async function _ejecutarHerramienta(nombre, input, ctx = {}) {
   // del texto.
   if (!turno.preventa && preventaTesla("", ctx._ultimoUsuario)) turno.preventa = "tesla";
   if (HERRAMIENTAS_DE_PRODUCTO.has(nombre)) turno.busco = true;
+  // ⛔ CUBREASIENTOS: TODO AL EQUIPO (7 dic 2026). Ninguna herramienta corre por un
+  // cubreasiento: ni fotos, ni precios, ni pedidos, ni turnos. Deriva el sistema.
+  if (cubreasientosAlEquipoActivo() && herramientaDeCubreasiento(nombre, input, ctx)) {
+    turno.cubreasientoAlEquipo = true;
+    return {
+      ok: false,
+      cubreasientoAlEquipo: true,
+      mensaje: `(Nota interna del sistema, NO se la copies ni se la resumas al cliente.) Los CUBREASIENTOS los atiende el EQUIPO, no vos (decisión del dueño, 7 dic 2026). El sistema YA le dice al cliente que su consulta pasó al equipo de ventas y le da el teléfono fijo ${TELEFONO_URGENCIAS} por si es urgente, y YA le avisa al equipo. ⛔ NO des precios, líneas, colores ni materiales de cubreasientos, ⛔ NO pidas el auto, ⛔ NO llames más herramientas por cubreasientos ni "derivar_a_humano". Si además preguntó por OTRO producto, atendé ese; si no, no escribas nada más.`,
+    };
+  }
   // ⛔ El cliente eligió por COLOR y ese color existe en más de una línea de las que
   // se le mostraron: no se cotiza ni se cobra hasta saber cuál es. Es el caso de
   // Vanessa (7 ago 2026): eligió "ocre" con el capitoneado y el eco cuero los dos
@@ -3265,6 +3363,10 @@ export function afirmaSinBuscar(texto, acciones = [], ctx = {}) {
 const NOTA_AFIRMA_SIN_BUSCAR = "(Nota interna del sistema, NO se la copies ni se la resumas al cliente.) Le estás diciendo que tenemos o que se hace, pero NO buscaste: no sabés si de ese vehículo hay cubreasientos. Llamá AHORA a \"enviar_foto\" con \"cubreasiento\" + el vehículo tal cual lo dijo el cliente y contestá según lo que devuelva.";
 
 export function armarRespuesta(texto, acciones, ctx = {}) {
+  return cubreasientosAlEquipo(_armarRespuesta(texto, acciones, ctx), ctx);
+}
+
+function _armarRespuesta(texto, acciones, ctx = {}) {
   const CON_FOTOS = new Set(["enviar_foto", "mostrar_capitoneado", "mostrar_ecocuero", "mostrar_cuero_sport"]);
   // ⛔ Red de seguridad del "no se ofrece lo que no tenemos": el guard de las
   // herramientas depende de que la búsqueda del catálogo haya corrido ANTES, y el orden

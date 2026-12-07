@@ -1,3 +1,7 @@
+// Estas pruebas cubren el flujo VIEJO de cubreasientos (Max cotiza y vende). Desde el
+// 7 dic 2026 todo lo de cubreasientos va al equipo (cubreasientos_al_equipo.test.mjs);
+// el flujo viejo sigue vivo detrás de CUBREASIENTOS_AL_EQUIPO=0 y acá se prueba así.
+process.env.CUBREASIENTOS_AL_EQUIPO = "0";
 // Alfombras del BYD Yuan Pro: SOLO para la eléctrica (Rodrigo, 24 nov 2026):
 // "ALFOMBRA BYD YUAN PRO, NO SIRVE PARA LA HIBRIDA DMI. SOLO ELECTRRICA".
 //  1. Se cotiza/muestra una alfombra del Yuan Pro -> va la aclaración fija (una vez).
