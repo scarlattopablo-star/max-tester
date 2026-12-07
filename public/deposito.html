@@ -510,10 +510,15 @@ $("resultado").addEventListener("click", (e) => {
 });
 
 // ── Escáner ──────────────────────────────────────────────────────────────────
-let lector = null, alLeer = null, ocupado = false;
-async function abrirEscaner({ titulo, sub, pruebas = [], leer }) {
+let lector = null, alLeer = null, ocupado = false, acepta = null;
+// La etiqueta de Mercado Libre trae DOS códigos de barras: el de arriba es el número
+// de envío (11 dígitos, el que sirve) y el de abajo es del correo (UESM…). La cámara
+// ignora todo lo que no sea el envío, así no importa a cuál apunte primero.
+const esEnvio = (t) => /^\d{10,13}$/.test(t) || /^\s*\{/.test(t) || /^UBI:/i.test(t);
+const esLugar = (t) => /^UBI:/i.test(t);
+async function abrirEscaner({ titulo, sub, pruebas = [], leer, solo = null }) {
   $("escTit").textContent = titulo; $("escSub").textContent = sub; $("manual").value = "";
-  alLeer = leer; ocupado = false;
+  alLeer = leer; ocupado = false; acepta = solo;
   const p = $("pruebas");
   p.classList.toggle("oculto", !E.demo || !pruebas.length);
   p.querySelector("div").innerHTML = pruebas.map(([t, c]) => `<button data-codigo="${esc(c)}">${esc(t)}</button>`).join("");
@@ -522,7 +527,7 @@ async function abrirEscaner({ titulo, sub, pruebas = [], leer }) {
   if (!window.Html5Qrcode) return sinCamara("No se pudo cargar el lector. Escribí el código abajo.");
   try {
     lector = new Html5Qrcode("cam", { verbose: false });
-    await lector.start({ facingMode: "environment" }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.88), height: Math.min(Math.floor(h * 0.6), 220) }) }, (t) => leido(t), () => {});
+    await lector.start({ facingMode: "environment" }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.88), height: Math.min(Math.floor(h * 0.6), 220) }) }, (t) => leido(t, true), () => {});
   } catch { lector = null; sinCamara("No pude abrir la cámara. Dale permiso al navegador, o escribí el código abajo."); }
 }
 function sinCamara(t) { const s = $("sinCam"); s.textContent = t; s.classList.remove("oculto"); $("visor").classList.add("apagado"); }
@@ -531,8 +536,9 @@ async function cerrarEscaner() {
   const l = lector; lector = null;
   if (l) { try { await l.stop(); } catch {} try { l.clear(); } catch {} }
 }
-async function leido(texto) {
+async function leido(texto, deCamara) {
   if (ocupado || !texto) return;
+  if (deCamara && acepta && !acepta(String(texto).trim())) return; // otro código: sigue buscando
   ocupado = true; vibrar(40);
   const f = alLeer;
   await cerrarEscaner();
@@ -547,8 +553,9 @@ $("pruebas").addEventListener("click", (e) => { const b = e.target.closest("[dat
 function escanearEtiqueta() {
   const pend = E.ventas.filter((v) => !v.cerrada).slice(0, 3);
   abrirEscaner({
-    titulo: "ETIQUETA DE ENVÍO", sub: "Apuntá al código de barras o al QR de la etiqueta de Mercado Libre.",
+    titulo: "ETIQUETA DE ENVÍO", sub: "Apuntá al código de barras que está debajo de “Envío”, en la etiqueta de Mercado Libre.",
     pruebas: [...pend.map((v) => [`Envío ${v.envio.slice(-4)} · ${(v.items[0]?.titulo || "").slice(0, 18)}…`, v.envio]), ["Etiqueta desconocida", "99999999999"]],
+    solo: esEnvio,
     leer: async (codigo) => {
       const r = await api().escanear(codigo);
       if (r.tipo === "venta") { ponerVenta(r.venta); E.ventaId = r.venta.id; E.vista = "venta"; return pintar(); }
@@ -568,6 +575,7 @@ function confirmarLugar(n) {
   abrirEscaner({
     titulo: `ANDÁ AL LUGAR ${item.lugar}`, sub: "Escaneá la etiqueta del estante para confirmar que es el producto correcto.",
     pruebas: [[`✓ Estante ${item.lugar}`, "UBI:" + item.lugar], [`✗ Estante ${otro} (equivocado)`, "UBI:" + otro]],
+    solo: esLugar,
     leer: async (codigo) => {
       const r = await api().verificar(v.id, item.clave, codigo);
       if (r.venta) ponerVenta(r.venta);
@@ -607,7 +615,7 @@ document.addEventListener("click", async (e) => {
   if (d.asignar) return asignarLugar(Number(d.asignar));
   if (d.rapido) { $("nuevoLugar").value = d.rapido; return; }
   if (d.guardar) return guardarLugar(Number(d.guardar), $("nuevoLugar").value);
-  if (d.leer) { const n = Number(d.leer); cerrarHoja(); return abrirEscaner({ titulo: "ETIQUETA DEL ESTANTE", sub: "Escaneá la etiqueta del lugar donde lo estás guardando.", pruebas: [["Estante A-05", "UBI:A-05"], ["Estante C-02", "UBI:C-02"]], leer: (c) => guardarLugar(n, c) }); }
+  if (d.leer) { const n = Number(d.leer); cerrarHoja(); return abrirEscaner({ titulo: "ETIQUETA DEL ESTANTE", sub: "Escaneá la etiqueta del lugar donde lo estás guardando.", pruebas: [["Estante A-05", "UBI:A-05"], ["Estante C-02", "UBI:C-02"]], solo: esLugar, leer: (c) => guardarLugar(n, c) }); }
   if (d.accion === "escanear") { cerrarHoja(); return escanearEtiqueta(); }
   if (d.accion === "volver") { E.vista = "ventas"; return pintar(); }
   if (d.accion === "imprimir") { $("imprimir").innerHTML = etiquetas().map(etiquetaHtml).join(""); return window.print(); }
