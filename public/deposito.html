@@ -128,7 +128,11 @@
   .cerrar{ width:42px; height:42px; border-radius:50%; background:var(--s2); border:1px solid var(--linea); display:grid; place-items:center; flex:none; }
   #visor{ position:relative; flex:1; min-height:0; margin:0 14px; border-radius:24px; overflow:hidden; background:#101014; border:1px solid var(--linea); }
   #cam{ position:absolute; inset:0; }
-  #cam video{ width:100% !important; height:100% !important; object-fit:cover; }
+  #cam video{ width:100%; height:100%; object-fit:cover; display:block; }
+  #pista{ position:absolute; left:12px; right:12px; bottom:12px; padding:10px 12px; border-radius:12px; background:rgba(0,0,0,.72); border:1px solid var(--aviso); color:#fff; font-size:12.5px; font-weight:600; text-align:center; line-height:1.4; }
+  #luz{ position:absolute; right:12px; top:12px; width:44px; height:44px; border-radius:50%; background:rgba(0,0,0,.6); border:1px solid var(--linea); display:grid; place-items:center; }
+  #luz.on{ background:#fff; }
+  #escaner .pie .btn.foto{ margin-top:8px; }
   #visor .raya{ position:absolute; left:9%; right:9%; top:50%; height:2px; background:var(--rojo2); box-shadow:0 0 16px 2px var(--rojo2); animation:raya 1.9s ease-in-out infinite; pointer-events:none; }
   @keyframes raya{ 0%,100%{ transform:translateY(-70px);} 50%{ transform:translateY(70px);} }
   #visor .esq{ position:absolute; width:34px; height:34px; border:3px solid #fff; pointer-events:none; }
@@ -238,7 +242,9 @@
       <button class="cerrar" id="escCerrar" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     </div>
     <div id="visor">
-      <div id="cam"></div>
+      <div id="cam"><video id="video" playsinline muted autoplay></video></div>
+      <div id="pista" class="oculto"></div>
+      <button id="luz" class="oculto" aria-label="Luz"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#e0a53a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></button>
       <div id="sinCam" class="oculto"></div>
       <i class="esq e1"></i><i class="esq e2"></i><i class="esq e3"></i><i class="esq e4"></i><i class="raya"></i>
     </div>
@@ -247,6 +253,8 @@
         <input id="manual" class="campo" autocomplete="off" autocapitalize="characters" placeholder="O escribí el código" />
         <button class="btn" id="manualOk">Listo</button>
       </div>
+      <button class="btn gris chico foto" id="fotoBtn"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4V8Z"/><circle cx="12" cy="13" r="3.5"/></svg>¿No lo lee? Sacale una foto</button>
+      <input id="foto" type="file" accept="image/*" capture="environment" class="oculto" />
       <div id="pruebas" class="oculto"><small>DEMO · SIMULAR UNA LECTURA</small><div></div></div>
     </div>
   </section>
@@ -257,7 +265,7 @@
 </div>
 <div id="imprimir"></div>
 
-<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
@@ -510,40 +518,137 @@ $("resultado").addEventListener("click", (e) => {
 });
 
 // ── Escáner ──────────────────────────────────────────────────────────────────
-let lector = null, alLeer = null, ocupado = false, acepta = null;
+// Lector propio: cámara en alta resolución + el detector de códigos del teléfono
+// (BarcodeDetector, Android) y, donde no existe (iPhone), ZXing.
+let flujo = null, tLazo = null, alLeer = null, ocupado = false, acepta = null, vuelta = 0, det = null, zx = null;
+const lienzo = document.createElement("canvas");
 // La etiqueta de Mercado Libre trae DOS códigos de barras: el de arriba es el número
-// de envío (11 dígitos, el que sirve) y el de abajo es del correo (UESM…). La cámara
-// ignora todo lo que no sea el envío, así no importa a cuál apunte primero.
+// de envío (11 dígitos, el que sirve) y el de abajo es del correo (UESM…). Se ignora
+// todo lo que no sea el envío, así no importa a cuál apunte primero.
 const esEnvio = (t) => /^\d{10,13}$/.test(t) || /^\s*\{/.test(t) || /^UBI:/i.test(t);
 const esLugar = (t) => /^UBI:/i.test(t);
+
+async function prepararLectores() {
+  if (det === null) {
+    det = false;
+    try {
+      if ("BarcodeDetector" in window) {
+        const hay = await BarcodeDetector.getSupportedFormats();
+        const f = ["code_128", "itf", "code_39", "qr_code"].filter((x) => hay.includes(x));
+        if (f.includes("code_128")) det = new BarcodeDetector({ formats: f });
+      }
+    } catch { det = false; }
+  }
+  if (!zx && window.ZXing) {
+    try {
+      const h = new Map();
+      h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.CODE_128, ZXing.BarcodeFormat.ITF, ZXing.BarcodeFormat.CODE_39, ZXing.BarcodeFormat.QR_CODE]);
+      h.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      zx = new ZXing.MultiFormatReader(); zx.setHints(h);
+    } catch { zx = null; }
+  }
+}
+/** Lee los códigos de un recorte de la imagen (video o foto). Devuelve los textos. */
+async function decodificar(fuente, sx, sy, sw, sh) {
+  const k = Math.min(1, 1600 / sw);
+  lienzo.width = Math.max(1, Math.round(sw * k)); lienzo.height = Math.max(1, Math.round(sh * k));
+  lienzo.getContext("2d", { willReadFrequently: true }).drawImage(fuente, sx, sy, sw, sh, 0, 0, lienzo.width, lienzo.height);
+  const out = [];
+  if (det) { try { for (const b of await det.detect(lienzo)) if (b.rawValue) out.push(b.rawValue); } catch {} }
+  if (!out.length && zx) {
+    try {
+      const r = zx.decodeWithState(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(lienzo))));
+      if (r) out.push(r.getText());
+    } catch {} finally { try { zx.reset(); } catch {} }
+  }
+  return out.map((t) => String(t).trim()).filter(Boolean);
+}
+function pista(t) { const p = $("pista"); p.textContent = t || ""; p.classList.toggle("oculto", !t); }
+function pistaDe(codigos) {
+  if (acepta === esLugar) return "Ese código no es de un estante. Buscá la etiqueta del lugar.";
+  return /^UES/i.test(codigos[0]) ? "Ese es el código del correo. El que sirve está más arriba, debajo de “Envío”." : "Leí otro código. Buscá el que está debajo de “Envío”.";
+}
+// Con ZXing (lee de a un código) se va rotando la zona, para encontrar el de envío
+// aunque en la imagen también esté el del correo.
+const ZONAS = [[0, 0.3, 1, 0.4], [0, 0, 1, 1], [0, 0, 1, 0.5], [0, 0.5, 1, 0.5], [0, 0.15, 1, 0.4], [0, 0.45, 1, 0.4]];
+async function lazo() {
+  if (!flujo) return;
+  const v = $("video");
+  if (v.videoWidth && !ocupado) {
+    const z = acepta === esLugar ? ZONAS[1] : ZONAS[vuelta++ % ZONAS.length];
+    const cod = await decodificar(v, z[0] * v.videoWidth, z[1] * v.videoHeight, z[2] * v.videoWidth, z[3] * v.videoHeight);
+    const bueno = cod.find((t) => !acepta || acepta(t));
+    if (bueno) return leido(bueno);
+    if (cod.length) pista(pistaDe(cod));
+  }
+  if (flujo) tLazo = setTimeout(lazo, 110);
+}
 async function abrirEscaner({ titulo, sub, pruebas = [], leer, solo = null }) {
   $("escTit").textContent = titulo; $("escSub").textContent = sub; $("manual").value = "";
-  alLeer = leer; ocupado = false; acepta = solo;
+  alLeer = leer; ocupado = false; acepta = solo; vuelta = 0; pista("");
   const p = $("pruebas");
   p.classList.toggle("oculto", !E.demo || !pruebas.length);
   p.querySelector("div").innerHTML = pruebas.map(([t, c]) => `<button data-codigo="${esc(c)}">${esc(t)}</button>`).join("");
-  $("sinCam").classList.add("oculto"); $("visor").classList.remove("apagado");
+  $("sinCam").classList.add("oculto"); $("visor").classList.remove("apagado"); $("luz").classList.add("oculto"); $("luz").classList.remove("on");
   $("escaner").classList.remove("oculto");
-  if (!window.Html5Qrcode) return sinCamara("No se pudo cargar el lector. Escribí el código abajo.");
+  await prepararLectores();
   try {
-    lector = new Html5Qrcode("cam", { verbose: false });
-    await lector.start({ facingMode: "environment" }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.88), height: Math.min(Math.floor(h * 0.6), 220) }) }, (t) => leido(t, true), () => {});
-  } catch { lector = null; sinCamara("No pude abrir la cámara. Dale permiso al navegador, o escribí el código abajo."); }
+    flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } } });
+    if ($("escaner").classList.contains("oculto")) return apagarCamara(); // lo cerraron mientras abría
+    const v = $("video"); v.srcObject = flujo; await v.play().catch(() => {});
+    try {
+      const pista0 = flujo.getVideoTracks()[0], cap = pista0.getCapabilities?.() || {};
+      if (cap.focusMode?.includes?.("continuous")) await pista0.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+      if (cap.torch) $("luz").classList.remove("oculto");
+    } catch {}
+    lazo();
+  } catch { flujo = null; sinCamara("No pude abrir la cámara. Dale permiso al navegador, sacale una foto a la etiqueta o escribí el número abajo."); }
 }
 function sinCamara(t) { const s = $("sinCam"); s.textContent = t; s.classList.remove("oculto"); $("visor").classList.add("apagado"); }
-async function cerrarEscaner() {
-  $("escaner").classList.add("oculto");
-  const l = lector; lector = null;
-  if (l) { try { await l.stop(); } catch {} try { l.clear(); } catch {} }
+function apagarCamara() {
+  clearTimeout(tLazo);
+  const f = flujo; flujo = null;
+  if (f) for (const t of f.getTracks()) { try { t.stop(); } catch {} }
+  try { $("video").srcObject = null; } catch {}
 }
-async function leido(texto, deCamara) {
+async function cerrarEscaner() { $("escaner").classList.add("oculto"); apagarCamara(); }
+async function leido(texto) {
   if (ocupado || !texto) return;
-  if (deCamara && acepta && !acepta(String(texto).trim())) return; // otro código: sigue buscando
   ocupado = true; vibrar(40);
   const f = alLeer;
   await cerrarEscaner();
   try { await f?.(String(texto).trim()); } catch (e) { avisar(e.estado === 401 ? "El PIN ya no es válido." : "No pude consultar. Probá de nuevo."); }
 }
+$("luz").onclick = async () => {
+  const on = !$("luz").classList.contains("on");
+  try { await flujo.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }); $("luz").classList.toggle("on", on); } catch {}
+};
+// Respaldo: una foto de la etiqueta (sale en máxima resolución) barrida por franjas.
+async function leerFoto(archivo) {
+  await prepararLectores();
+  let img;
+  try { img = await createImageBitmap(archivo, { imageOrientation: "from-image" }); }
+  catch { img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = URL.createObjectURL(archivo); }); }
+  const W = img.width, H = img.height, vistos = [];
+  const zonas = [[0, 0, 1, 1]];
+  for (const alto of [0.34, 0.2]) for (let y = 0; y + alto <= 1.001; y += alto / 2) zonas.push([0, y, 1, alto]);
+  for (const z of zonas) {
+    const cod = await decodificar(img, 0, z[1] * H, W, z[3] * H);
+    const bueno = cod.find((t) => !acepta || acepta(t));
+    if (bueno) return bueno;
+    vistos.push(...cod);
+  }
+  return { vistos };
+}
+$("fotoBtn").onclick = () => $("foto").click();
+$("foto").addEventListener("change", async (e) => {
+  const a = e.target.files?.[0]; e.target.value = "";
+  if (!a) return;
+  pista("Leyendo la foto…");
+  let r; try { r = await leerFoto(a); } catch { r = { vistos: [] }; }
+  if (typeof r === "string") return leido(r);
+  pista(r.vistos.length ? pistaDe(r.vistos) : "No pude leer el código en la foto. Probá más cerca y con buena luz, o escribí el número que figura debajo de las barras.");
+});
 $("escCerrar").onclick = cerrarEscaner;
 $("manualOk").onclick = () => leido($("manual").value);
 $("manual").addEventListener("keydown", (e) => { if (e.key === "Enter") leido($("manual").value); });
@@ -553,7 +658,7 @@ $("pruebas").addEventListener("click", (e) => { const b = e.target.closest("[dat
 function escanearEtiqueta() {
   const pend = E.ventas.filter((v) => !v.cerrada).slice(0, 3);
   abrirEscaner({
-    titulo: "ETIQUETA DE ENVÍO", sub: "Apuntá al código de barras que está debajo de “Envío”, en la etiqueta de Mercado Libre.",
+    titulo: "ETIQUETA DE ENVÍO", sub: "Apuntá al código de barras que está debajo de “Envío”. Acercate hasta que las barras se vean nítidas.",
     pruebas: [...pend.map((v) => [`Envío ${v.envio.slice(-4)} · ${(v.items[0]?.titulo || "").slice(0, 18)}…`, v.envio]), ["Etiqueta desconocida", "99999999999"]],
     solo: esEnvio,
     leer: async (codigo) => {
