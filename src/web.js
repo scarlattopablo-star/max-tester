@@ -29,6 +29,7 @@ import { obtenerMedia } from "./comprobantes.js";
 import { esHumano, marcarHumano, liberar, liberarTodo } from "./previas.js";
 import { enviarTextoMeta, metaConfigurado } from "./meta_api.js";
 import { listarClientes } from "./clientes.js";
+import { listaVentas, escanear as escanearDeposito, verificar as verificarDeposito, guardarLugar, lugares as lugaresDeposito } from "./deposito.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PUBLIC = join(__dirname, "..", "public");
@@ -859,6 +860,28 @@ app.get("/api/ml/ordenes", async (req, res) => {
     res.status(503).json({ ok: false, motivo: String(e.message || e) });
   }
 });
+
+// ── DEPÓSITO: control de retiro con doble escaneo (demo para Rodrigo, 7 dic 2026) ──
+// App para el celular en /deposito. Lee la etiqueta de envío de Mercado Libre, dice
+// qué producto es y dónde está guardado, y confirma con el escaneo del lugar.
+// Los datos reales piden el PIN del depósito (DEPOSITO_PIN en Render): sin PIN
+// cargado la app solo funciona en modo demo, con datos de ejemplo en el celular.
+app.get("/deposito", (_req, res) => res.sendFile(join(PUBLIC, "deposito.html")));
+function pinDeposito(req, res, next) {
+  const pin = String(process.env.DEPOSITO_PIN || "");
+  if (!pin) return res.status(503).json({ error: "sin_configurar" });
+  if (String(req.headers["x-deposito-pin"] || "") !== pin) return res.status(401).json({ error: "pin_incorrecto" });
+  next();
+}
+const conDeposito = (fn) => async (req, res) => {
+  try { res.json(await fn(req)); }
+  catch (e) { console.error("Depósito falló:", e.message); res.status(503).json({ error: "fallo", motivo: String(e.message || e) }); }
+};
+app.get("/api/deposito/ventas", pinDeposito, conDeposito((req) => listaVentas({ fresco: req.query.fresco === "1" })));
+app.get("/api/deposito/escanear", pinDeposito, conDeposito((req) => escanearDeposito(String(req.query.codigo || "").slice(0, 600))));
+app.post("/api/deposito/verificar", pinDeposito, conDeposito((req) => verificarDeposito(String(req.body?.venta || ""), String(req.body?.clave || ""), String(req.body?.lugar || "").slice(0, 60))));
+app.post("/api/deposito/lugar", pinDeposito, conDeposito((req) => guardarLugar(String(req.body?.clave || "").slice(0, 120), String(req.body?.lugar || "").slice(0, 60), String(req.body?.titulo || "").slice(0, 200))));
+app.get("/api/deposito/lugares", pinDeposito, conDeposito(async () => ({ lugares: await lugaresDeposito() })));
 
 // Fuerza una sincronización con Mercado Libre AHORA y devuelve el resultado
 // (para verificar la config sin esperar al ciclo de 6 h ni revisar logs).

@@ -735,3 +735,21 @@ QR para revincular: `/qr?clave=<NOTIFY_TOKEN>`. Ver también memoria [[max-migra
 - `src/catalogo.json` — productos (tipos/descripciones) · `src/productos_ml.json` — 611 productos con precio (ML)
 - `src/whatsapp.js` — Baileys + buffer/cola · `src/simulador.js` — prueba en terminal
 - `.env` — IA_PROVIDER=claude + claves (NO subir a git)
+
+## 📦 SESIÓN 7 dic (tarde) — Demo de DEPÓSITO para Rodrigo (`/deposito`)
+
+App para el celular: se escanea la **etiqueta de envío de Mercado Libre** → dice qué
+producto es y **en qué lugar** está guardado → se escanea la **etiqueta del lugar** →
+si coincide queda verificado; con todos los productos verificados la venta se cierra.
+
+- `src/deposito.js` — lógica. Solo LEE de Mercado Libre (orders/search con el token de
+  usuario de Max). Lugares y control en Neon (`deposito_ubicacion`, `deposito_control`).
+- `public/deposito.html` — la app (cámara con html5-qrcode, etiquetas de lugar en QR
+  "UBI:A-01" imprimibles desde la pestaña Lugares).
+- Rutas `/api/deposito/*` protegidas con el header `x-deposito-pin` = `DEPOSITO_PIN`
+  (Render). **Sin `DEPOSITO_PIN` cargado no se exponen ventas reales**: la página solo
+  ofrece "Probar la demo" (ventas de ejemplo con fotos del catálogo, todo en el celular).
+- Local: `DEPOSITO_FAKE=1 DEPOSITO_PIN=1234 PORT=3111 node src/web.js`.
+- ⚠️ SIN VERIFICAR con una etiqueta real: se asume que el código de barras es el número
+  de envío (y que el QR trae un JSON con `id`). Si la venta no aparece, la app muestra
+  el texto que leyó la cámara para poder ajustar `leerCodigo()`.
