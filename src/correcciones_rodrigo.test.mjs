@@ -41,12 +41,12 @@ function catalogoBase() {
 catalogoBase();
 
 // ─── 1. Alfombra que NO tenemos para ese modelo ───
-await testAsync("alfombra sin publicación -> texto oficial con teléfono, sin promesa ni asesor", async () => {
+await testAsync("alfombra sin publicación -> texto oficial SIN teléfono (7 dic 2026), sin promesa ni asesor", async () => {
   const ctx = { _ultimoUsuario: "tenes alfombra para peugeot 3008?", textoCharla: "alfombra peugeot 3008", _turno: { busco: false } };
   const r = await ejecutarHerramienta("consultar_precio", { modelo: "alfombra peugeot 3008" }, ctx);
   assert.equal(r.agotado, false);
   assert.equal(r.textoSinAlfombra, AVISO_ALFOMBRA_NO_DISPONIBLE);
-  assert.match(AVISO_ALFOMBRA_NO_DISPONIBLE, new RegExp(TELEFONO_CONSULTAS));
+  assert.ok(!AVISO_ALFOMBRA_NO_DISPONIBLE.includes(TELEFONO_CONSULTAS) && !/tel[eé]fono/i.test(AVISO_ALFOMBRA_NO_DISPONIBLE));
 
   // Max escribe su versión con promesa y ofrece asesor: se le cae y queda el texto oficial.
   const { texto, acciones } = armarRespuesta(
@@ -145,11 +145,11 @@ await testAsync("colores -> UNA sola imagen (capitoneado y eco cuero juntos tamb
   assert.deepEqual(imagenesEnviar[0].lineas.sort(), ["capitoneado premium", "eco cuero"]);
 });
 
-// ─── 5. Demora: teléfono al pasar a un asesor ───
-await testAsync("al derivar se agrega el teléfono por si hay demora (una vez por charla)", async () => {
+// ─── 5. Demora: el teléfono YA NO se agrega al derivar (Pablo, 7 dic 2026: "olvidate del teléfono fijo") ───
+await testAsync("al derivar ya no se agrega el teléfono", async () => {
   const deriv = { herramienta: "derivar_a_humano", input: { motivo: "pide_humano" }, resultado: { ok: true, derivacion: { id: "D9999" } } };
   const { texto } = armarRespuesta("Listo, te paso con un asesor.", [deriv], { textoCharla: "quiero hablar con alguien", _turno: {} });
-  assert.ok(texto.endsWith(AVISO_DEMORA));
+  assert.ok(!texto.includes(AVISO_DEMORA) && !/901/.test(texto));
   const { texto: t2 } = armarRespuesta("Listo, te paso con un asesor.", [deriv], { textoCharla: `quiero hablar con alguien ${AVISO_DEMORA}`, _turno: {} });
   assert.ok(!t2.includes(AVISO_DEMORA));
   const soloOfrecida = { ...deriv, resultado: { ok: false, motivo: "solo_ofrecida" } };

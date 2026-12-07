@@ -1,9 +1,10 @@
 // CUBREASIENTOS: TODO AL EQUIPO (pedido de Pablo, 7 dic 2026).
-// "Todo lo que refiere a cubreasientos lo derive al equipo y si es urgente que pase
-// el número de teléfono fijo para que llamen (2901 5588)."
+// "Todo lo que refiere a cubreasientos lo derive al equipo." El teléfono fijo salió de
+// los textos esa misma tarde ("olvidate del teléfono fijo, que solo quede en la memoria
+// de Max por si alguien quiere hablar personalmente").
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ejecutarHerramienta, armarRespuesta, hablaDeCubreasientos, _olvidarCubreasientosDerivados } from "./cerebro.js";
+import { ejecutarHerramienta, armarRespuesta, hablaDeCubreasientos, telefonoSoloSiLoPide, _olvidarCubreasientosDerivados } from "./cerebro.js";
 import { AVISO_CUBREASIENTO_AL_EQUIPO, AVISO_CUBREASIENTO_YA_DERIVADO, AVISO_DEMORA } from "./config.js";
 import { armarAvisos } from "./avisos_equipo.js";
 
@@ -52,14 +53,14 @@ test("las alfombras y lo demás siguen como siempre", async () => {
   assert.equal(derivadas(out.acciones).length, 0);
 });
 
-test("consulta de cubreasientos: texto fijo con el teléfono fijo, UN aviso al equipo, sin precios ni fotos", async () => {
+test("consulta de cubreasientos: texto fijo SIN teléfono, UN aviso al equipo, sin precios ni fotos", async () => {
   _olvidarCubreasientosDerivados();
   const ctx = ctxDe("hola! precio de cubreasientos para hilux 2020?", { chatId: "59899111222@s.whatsapp.net" });
   const r = await ejecutarHerramienta("enviar_foto", { producto: "cubreasiento hilux" }, ctx);
   const acciones = [{ herramienta: "enviar_foto", input: { producto: "cubreasiento hilux" }, resultado: r }];
   const out = armarRespuesta("¡Hola! Para tu Hilux tenemos eco cuero desde $ 6.500 y capitoneado. ¿De qué año es tu auto?", acciones, ctx);
   assert.equal(out.texto, `¡Hola!\n\n${AVISO_CUBREASIENTO_AL_EQUIPO}`);
-  assert.match(out.texto, /2901 5588/);
+  assert.ok(!/901/.test(out.texto));
   assert.ok(!/\$\s?\d/.test(out.texto));
   assert.ok(!out.texto.includes(AVISO_DEMORA));
   assert.equal(out.imagenesEnviar.length, 0);
@@ -82,6 +83,12 @@ test("Max contesta de memoria sin llamar herramientas: igual se deriva", () => {
   assert.equal(derivadas(out.acciones).length, 1);
 });
 
+test("la frase suelta 'así te muestro las opciones' no sale antes del texto fijo (captura del 7 dic)", () => {
+  _olvidarCubreasientosDerivados();
+  const out = armarRespuesta("Perfecto. Así te muestro las opciones que tenemos.", [], ctxDe("cubreasientos para un gol", { chatId: "c2b" }));
+  assert.equal(out.texto, `Perfecto.\n\n${AVISO_CUBREASIENTO_AL_EQUIPO}`);
+});
+
 test("si Max derivó por su cuenta, igual sale UN solo aviso (el del sistema)", () => {
   _olvidarCubreasientosDerivados();
   const ctx = ctxDe("quiero cubreasientos para un gol", { chatId: "c3" });
@@ -102,7 +109,7 @@ test("el cliente insiste en la misma charla: no se repite el aviso al equipo", (
   assert.equal(derivadas(a.acciones).length, 1);
   const b = armarRespuesta("", [], ctxDe("y el capitoneado en rojo?", { chatId }));
   assert.equal(b.texto, AVISO_CUBREASIENTO_YA_DERIVADO);
-  assert.match(b.texto, /2901 5588/);
+  assert.ok(!/901/.test(b.texto));
   assert.equal(derivadas(b.acciones).length, 0);
 });
 
@@ -142,4 +149,15 @@ test("con CUBREASIENTOS_AL_EQUIPO=0 vuelve el flujo de antes", async () => {
     const r = await ejecutarHerramienta("consultar_precio", { modelo: "cubreasiento hilux" }, ctx);
     assert.ok(!r.cubreasientoAlEquipo);
   } finally { delete process.env.CUBREASIENTOS_AL_EQUIPO; }
+});
+
+test("el teléfono fijo sale SOLO si el cliente lo pide (captura del Ford Falcon, 7 dic)", () => {
+  const falcon = "Para el Ford Falcón no tenemos alfombras disponibles en este momento. Si querés, podés comunicarte directamente al 2901 5588 para consultar si podemos ayudarte con otra opción.";
+  const a = armarRespuesta(falcon, [], ctxDe("Decime una cosa tenes alfombras para Ford Falcón"));
+  assert.equal(a.texto, "Para el Ford Falcón no tenemos alfombras disponibles en este momento.");
+  assert.equal(derivadas(a.acciones).length, 0, "no tenemos = se dice que no tenemos, sin derivar");
+  for (const pide of ["me pasas un telefono para llamar?", "quiero hablar personalmente con alguien", "tienen un numero fijo?"]) {
+    const r = telefonoSoloSiLoPide({ texto: "Claro, el fijo del local es el 2901 5588.", acciones: [] }, { _ultimoUsuario: pide });
+    assert.match(r.texto, /2901 5588/, pide);
+  }
 });

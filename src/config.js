@@ -214,15 +214,15 @@ Costo colocado: $19.800 IVA incluido.`;
 // 2026, después de que el equipo tuviera que desmentir "lo confeccionamos a medida"
 // para Jack Ytterby, Yaris, Tundland, Tesla y Dongfeng DF 1317): Max contesta lo mismo
 // que contestaba el equipo, sin asesor. JMC queda afuera: la casa los hace todos.
-export const AVISO_CUBREASIENTO_NO_DISPONIBLE = `De momento no tenemos cubreasientos para ese vehículo. Si querés realizar otra consulta o necesitás confirmar alguna información, podés comunicarte directamente por teléfono con nosotros al ${TELEFONO_CONSULTAS}.`;
-export const AVISO_ALFOMBRA_NO_DISPONIBLE = `De momento no contamos con alfombras disponibles para ese modelo. Si querés realizar otra consulta o necesitás confirmar alguna información, podés comunicarte directamente por teléfono con nosotros al ${TELEFONO_CONSULTAS}.`;
+export const AVISO_CUBREASIENTO_NO_DISPONIBLE = `De momento no tenemos cubreasientos para ese vehículo.`;
+export const AVISO_ALFOMBRA_NO_DISPONIBLE = `De momento no contamos con alfombras disponibles para ese modelo.`;
 
 // ALFOMBRAS DEL BYD YUAN PRO (Rodrigo, 24 nov 2026): "ALFOMBRA BYD YUAN PRO, NO SIRVE
 // PARA LA HIBRIDA DMI. SOLO ELECTRICA". Cada vez que Max cotiza o muestra una alfombra
 // del Yuan Pro el sistema agrega la aclaración; si el cliente ya dijo que la suya es
 // la híbrida, para él no hay alfombra.
 export const AVISO_ALFOMBRA_YUAN_PRO = `Importante: las alfombras del BYD Yuan Pro son solo para la versión 100% eléctrica. No sirven para la Yuan Pro híbrida (DM-i).`;
-export const AVISO_ALFOMBRA_YUAN_PRO_HIBRIDA = `Las alfombras que tenemos para el BYD Yuan Pro son solo para la versión 100% eléctrica: para la híbrida (DM-i) de momento no contamos con alfombras. Si querés realizar otra consulta o necesitás confirmar alguna información, podés comunicarte directamente por teléfono con nosotros al ${TELEFONO_CONSULTAS}.`;
+export const AVISO_ALFOMBRA_YUAN_PRO_HIBRIDA = `Las alfombras que tenemos para el BYD Yuan Pro son solo para la versión 100% eléctrica: para la híbrida (DM-i) de momento no contamos con alfombras.`;
 
 // Cuando Max pasa la charla a una persona puede haber demora: se le ofrece el teléfono.
 export const AVISO_DEMORA = `Si estamos demorando en responder y necesitás resolver tu consulta con mayor rapidez, te recomendamos comunicarte por teléfono al ${TELEFONO_CONSULTAS}.`;
@@ -284,14 +284,17 @@ export const AVISO_PASO_ASESOR = `Te paso con un asesor para que te confirme si 
 // cerebro.js pero no corren. Para volver a como estaba antes sin tocar código:
 // cargar CUBREASIENTOS_AL_EQUIPO=0 en Render.
 // ✏️ Los textos son editables acá.
+// ☎️ SIN TELÉFONO FIJO (Pablo, 7 dic 2026, misma tarde: "olvidate del teléfono fijo, que
+// solo quede en la memoria de Max por si alguien quiere hablar personalmente"). Ningún
+// texto fijo manda al cliente a llamar: si hay que derivar, es al equipo; si no
+// tenemos, se dice que no tenemos. Max da el fijo SOLO si el cliente lo pide
+// (ver telefonoSoloSiLoPide en cerebro.js).
 // ───────────────────────────────────────────────────────────────────
 export const cubreasientosAlEquipoActivo = () => process.env.CUBREASIENTOS_AL_EQUIPO !== "0";
 export const TELEFONO_URGENCIAS = "2901 5588";
-export const AVISO_CUBREASIENTO_AL_EQUIPO = `Las consultas de cubreasientos las atiende directamente nuestro equipo de ventas. Ya le pasé tu consulta a un asesor, que se va a comunicar con vos a la brevedad.
-
-Si es urgente, podés llamarnos al teléfono fijo ${TELEFONO_URGENCIAS}.`;
+export const AVISO_CUBREASIENTO_AL_EQUIPO = `Las consultas de cubreasientos las atiende directamente nuestro equipo de ventas. Ya le pasé tu consulta a un asesor, que se va a comunicar con vos a la brevedad.`;
 // Si el cliente insiste y el equipo ya fue avisado hace poco: no se le repite todo.
-export const AVISO_CUBREASIENTO_YA_DERIVADO = `Tu consulta de cubreasientos ya la tiene nuestro equipo de ventas y un asesor se va a comunicar con vos. Si es urgente, podés llamarnos al teléfono fijo ${TELEFONO_URGENCIAS}.`;
+export const AVISO_CUBREASIENTO_YA_DERIVADO = `Tu consulta de cubreasientos ya la tiene nuestro equipo de ventas y un asesor se va a comunicar con vos a la brevedad.`;
 
 // CUBREASIENTOS EN STOCK QUE NO ESTÁN EN MERCADO LIBRE (pedido de Pablo, 19 nov 2026).
 // La lista de autos está en src/stock_sin_publicar.js. Sin precio: lo da el asesor.
