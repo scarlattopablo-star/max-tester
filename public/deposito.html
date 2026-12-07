@@ -756,6 +756,14 @@ $("pin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("entrar")
 $("verDemo").onclick = () => { location.hash = "demo"; entrar(true); };
 (async () => {
   if (location.hash === "#demo") return entrar(true);
+  // Link directo: /deposito#pin=XXXX entra solo y deja el PIN guardado en el celular.
+  // Va después del # para que no viaje al servidor ni quede en sus registros.
+  const m = location.hash.match(/^#pin=(.+)$/);
+  if (m) {
+    E.pin = decodeURIComponent(m[1]).trim();
+    history.replaceState(null, "", location.pathname);
+    if (await entrar(false)) return;
+  }
   const guardado = localStorage.getItem("dep_pin");
   if (guardado) { E.pin = guardado; if (!(await entrar(false))) localStorage.removeItem("dep_pin"); }
 })();
