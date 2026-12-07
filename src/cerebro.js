@@ -962,7 +962,7 @@ function yuanProHibrida(lista, consulta, ctx) {
       agotado: false,
       categoriaPedida: "alfombra",
       textoSinAlfombra: AVISO_ALFOMBRA_YUAN_PRO_HIBRIDA,
-      mensaje: `El cliente tiene la Yuan Pro HÍBRIDA (DM-i) y las alfombras del Yuan Pro son SOLO para la eléctrica: para su auto no hay. El sistema YA le manda el texto oficial (con el teléfono ${TELEFONO_CONSULTAS}). ⛔ NO lo repitas ni lo reformules, ⛔ NO le ofrezcas las de la eléctrica, ⛔ NO ofrezcas aviso ni asesor y ⛔ NO derives.`,
+      mensaje: `El cliente tiene la Yuan Pro HÍBRIDA (DM-i) y las alfombras del Yuan Pro son SOLO para la eléctrica: para su auto no hay. El sistema YA le manda el texto oficial. ⛔ NO lo repitas ni lo reformules, ⛔ NO le ofrezcas las de la eléctrica, ⛔ NO ofrezcas aviso ni asesor y ⛔ NO derives.`,
     },
   };
 }
@@ -1115,7 +1115,7 @@ function cubreasientosAlEquipo(r, ctx = {}) {
   // Lo que se le borra a Max: todo lo que hable de cubreasientos, del asesor o del
   // teléfono (va en el texto fijo). Si NO atendió otro producto, también cualquier
   // precio o pregunta por el auto: en ese turno no había nada más que contestar.
-  const deCubreasientos = /cubre\s*asiento|funda|butaca|capiton|eco\s*cuero|sport|tapicer|\btela\b|costura|asesor|compa[ñn]er|vendedor|equipo|colocaci|\bturno\b|urgen|2\s?901|llam[aáeé]/i;
+  const deCubreasientos = /cubre\s*asiento|funda|butaca|capiton|eco\s*cuero|sport|tapicer|\btela\b|costura|asesor|compa[ñn]er|vendedor|equipo|colocaci|\bturno\b|urgen|2\s?901|llam[aáeé]|opciones|muestro|mostrar|te paso|te comparto|te cuento/i;
   const deVenta = /\$\s?\d|precio|marca|modelo|veh[ií]culo|\bauto\b|\ba[ñn]o\b/i;
   const crudo = String(r.texto || "").replace(AVISO_DEMORA, "").replace(RESPUESTA_FALLBACK, "").replace(FRASE_CONSULTO, "");
   let resto = _sacarOraciones(crudo, deCubreasientos);
@@ -1140,6 +1140,20 @@ function cubreasientosAlEquipo(r, ctx = {}) {
     imagenesEnviar: otroProducto ? r.imagenesEnviar : [],
     videosEnviar: otroProducto ? r.videosEnviar : [],
   };
+}
+
+// ☎️ EL FIJO SOLO SI LO PIDEN (Pablo, 7 dic 2026). Red de seguridad: si Max manda al
+// cliente a llamar por su cuenta, esa oración se borra. Queda cuando el cliente pidió
+// un teléfono / hablar personalmente, o preguntó por un feriado (ahí el fijo es la
+// única forma de confirmarlo).
+const _TEL_FIJO = /2\s?901[\s.-]?55[\s.-]?88/;
+const _PIDE_TELEFONO = /tel[eé]fono|\bcelular\b|\bn[uú]mero\b|\bfijo\b|llam[aáeo]|hablar|personalmente|en persona|feriad/i;
+export function telefonoSoloSiLoPide(r, ctx = {}) {
+  const texto = String(r?.texto || "");
+  if (!_TEL_FIJO.test(texto)) return r;
+  if (_PIDE_TELEFONO.test(sinNotasDelSistema(ctx._ultimoUsuario || ""))) return r;
+  const sin = _sacarOraciones(texto, _TEL_FIJO);
+  return { ...r, texto: sin || texto.replace(/[^.!?\n]*2\s?901[\s.-]?55[\s.-]?88[^.!?\n]*[.!?]?/g, "").trim() || RESPUESTA_FALLBACK };
 }
 
 // Busca lo mismo, pero entre las publicaciones AGOTADAS (pausadas o en cero). Sirve
@@ -1302,7 +1316,7 @@ export function sinStockOInexistente(consulta, dijoElCliente = "", recientesMax 
       agotado: false,
       categoriaPedida: "cubreasiento",
       textoSinCubreasiento: AVISO_CUBREASIENTO_NO_DISPONIBLE,
-      mensaje: `No tenemos cubreasientos para ese vehículo. El sistema YA le manda al cliente el texto oficial ("De momento no tenemos cubreasientos para ese vehículo..." + el teléfono ${TELEFONO_CONSULTAS} para otra consulta). ⛔ NO lo repitas ni lo reformules: como mucho, una frase corta y amable ANTES. ⛔ NO digas que se confecciona a medida ni que se puede hacer, ⛔ NO le ofrezcas líneas, fotos ni precios, ⛔ NO ofrezcas un asesor y ⛔ NO derives. Si el cliente insiste o quiere hacer otra consulta sobre esto, sugerile comunicarse por teléfono al ${TELEFONO_CONSULTAS}.`,
+      mensaje: `No tenemos cubreasientos para ese vehículo. El sistema YA le manda al cliente el texto oficial ("De momento no tenemos cubreasientos para ese vehículo..."). ⛔ NO lo repitas ni lo reformules: como mucho, una frase corta y amable ANTES. ⛔ NO digas que se confecciona a medida ni que se puede hacer, ⛔ NO le ofrezcas líneas, fotos ni precios, ⛔ NO ofrezcas un asesor y ⛔ NO derives.`,
     };
   }
   if (esCubreasiento) {
@@ -1324,7 +1338,7 @@ export function sinStockOInexistente(consulta, dijoElCliente = "", recientesMax 
       agotado: false,
       categoriaPedida: "alfombra",
       textoSinAlfombra: AVISO_ALFOMBRA_NO_DISPONIBLE,
-      mensaje: `No tenemos alfombras para ese vehículo. El sistema YA le manda al cliente el texto oficial ("De momento no contamos con alfombras disponibles para ese modelo..." + el teléfono ${TELEFONO_CONSULTAS} para otra consulta). ⛔ NO lo repitas ni lo reformules: como mucho, una frase corta y amable ANTES. ⛔ NO digas ni insinúes que están ingresando, que llegan, que las vamos a tener o "por ahora". ⛔ NO ofrezcas avisarle, ⛔ NO ofrezcas un asesor y ⛔ NO derives. ⛔ NO le ofrezcas otro producto que no pidió. Si el cliente insiste o quiere hacer otra consulta sobre esto, sugerile comunicarse por teléfono al ${TELEFONO_CONSULTAS}.`,
+      mensaje: `No tenemos alfombras para ese vehículo. El sistema YA le manda al cliente el texto oficial ("De momento no contamos con alfombras disponibles para ese modelo..."). ⛔ NO lo repitas ni lo reformules: como mucho, una frase corta y amable ANTES. ⛔ NO digas ni insinúes que están ingresando, que llegan, que las vamos a tener o "por ahora". ⛔ NO ofrezcas avisarle, ⛔ NO ofrezcas un asesor y ⛔ NO derives. ⛔ NO le ofrezcas otro producto que no pidió.`,
     };
   }
   return {
@@ -1471,8 +1485,8 @@ function systemPromptEstatico() {
 
 ${cubreasientosAlEquipoActivo() ? `# 🪑 CUBREASIENTOS: LOS ATIENDE EL EQUIPO, NO VOS (decisión del dueño, 7 dic 2026 — PISA cualquier otra regla de estas instrucciones que hable de cubreasientos)
 Desde hoy vos NO asesorás, NO cotizás, NO mostrás fotos, videos ni colores, NO describís materiales y NO vendés ni cobrás CUBREASIENTOS: ninguna línea (eco cuero, capitoneado, tela de tapicería, cuero Sport), ni su colocación, ni turnos. Todo lo que más abajo explica cómo presentar, cotizar o cerrar cubreasientos quedó SIN EFECTO.
-- Ante CUALQUIER mensaje que se refiera a cubreasientos, el SISTEMA le contesta al cliente con un texto fijo (que su consulta pasó al equipo de ventas y que, si es urgente, llame al teléfono fijo ${TELEFONO_URGENCIAS}) y le avisa al equipo. Eso lo hace el sistema solo.
-- Vos: ⛔ no escribas precios, líneas, colores ni materiales de cubreasientos; ⛔ no le pidas el auto; ⛔ no llames herramientas por cubreasientos ni "derivar_a_humano"; ⛔ no repitas el texto del sistema ni el teléfono. Como mucho, un saludo corto.
+- Ante CUALQUIER mensaje que se refiera a cubreasientos, el SISTEMA le contesta al cliente con un texto fijo (que su consulta pasó al equipo de ventas) y le avisa al equipo. Eso lo hace el sistema solo.
+- Vos: ⛔ no escribas precios, líneas, colores ni materiales de cubreasientos; ⛔ no le pidas el auto; ⛔ no llames herramientas por cubreasientos ni "derivar_a_humano"; ⛔ no repitas el texto del sistema. Como mucho, un saludo corto.
 - Si en el mismo mensaje pregunta ADEMÁS por otro producto (alfombras, cubre volantes, cubreautos, accesorios), atendé ese producto como siempre y no digas nada de los cubreasientos.
 - Todo lo que NO es cubreasientos lo seguís atendiendo vos igual que antes.
 
@@ -1482,7 +1496,7 @@ Es la regla más importante de todas. El dueño te la puso porque le prometiste 
 - ⛔ NUNCA afirmes que hacemos, fabricamos, conseguimos, encargamos, adaptamos, arreglamos o traemos algo "de memoria", por lógica o porque suena razonable. Aunque parezca obvio que un negocio así lo haría: si no está escrito, NO lo digas.
 - ⛔ NUNCA supongas ni deduzcas: que exista una línea "a medida" de cubreasientos NO significa que exista "a medida" de otra cosa. Cada producto es lo que es y nada más.
 - ⛔ NUNCA inventes precios, plazos de entrega, tiempos de fabricación, disponibilidad ni promociones.
-- ⏱️ DEMORA: cuando pasás la charla a un asesor, el SISTEMA agrega solo la frase del teléfono ("Si estamos demorando en responder y necesitás resolver tu consulta con mayor rapidez, te recomendamos comunicarte por teléfono al ${TELEFONO_CONSULTAS}."). ⛔ No la escribas vos.
+- ☎️ TELÉFONO FIJO (decisión del dueño, 7 dic 2026): el fijo del local es el ${TELEFONO_URGENCIAS}. Dalo SOLO si el cliente pide hablar personalmente con alguien por teléfono, pide un número para llamar o pregunta por el teléfono del local. ⛔ NUNCA lo ofrezcas por tu cuenta ni mandes al cliente a llamar para resolver una consulta: si hace falta una persona, se deriva al equipo; si algo no lo tenemos, se le dice que no lo tenemos y listo.
 - ⛔ NUNCA inventes disponibilidad, PRÓXIMOS INGRESOS, productos, precios ni características (correcciones de Rodrigo, 14 oct 2026). Limitate a la información y a los productos que están publicados o confirmados AHORA. Si algo no está disponible o no lo tenemos, DECILO CLARAMENTE en vez de mantener la conversación con una promesa de futuro ("está ingresando", "está entrando", "llega pronto", "en unos días lo tenemos", "por ahora no"): eso está PROHIBIDO.
 - ✅ LO QUE SÍ HACÉS cuando NO LO SABÉS: decilo con sinceridad y sin vueltas, y PASÁLO A UN COMPAÑERO. Es decir: (1) respondé algo corto y honesto tipo "${FRASE_CONSULTO}" (o "Eso no lo manejamos, pero dejame que lo vea un asesor y te confirma"), y (2) en ESE MISMO turno llamá a la herramienta "derivar_a_humano" (motivo "otro") con el resumen de lo que pide. Nunca dejes al cliente sin respuesta ni le prometas algo para salir del paso.
   · ⚠️ OJO, ESTO ES DISTINTO DE "NO LO TENEMOS": cuando buscaste una ALFOMBRA, un CUBREAUTO o un ACCESORIO y la herramienta te dijo que no hay publicación ni activa ni agotada, ahí NO es que "no sabés": es un DATO verificado de que no lo trabajamos. En ese caso NO derivás — se lo decís y listo (ver la sección "PRODUCTO AGOTADO / QUE NO TRABAJAMOS"). Derivar por algo que ya sabemos que no existe le hace perder tiempo al cliente y al equipo.
@@ -1582,14 +1596,14 @@ Cuando "consultar_precio" o "enviar_foto" no te devuelven productos, la herramie
   · El aviso de agotado lo manda EL SISTEMA, con el texto exacto del dueño, y termina preguntándole al cliente si quiere que le avisemos. ⛔ NO lo escribas vos, NO lo repitas y NO lo reformules: si lo hacés, el cliente lee dos veces lo mismo. Vos como mucho ponés UNA frase corta ANTES, nombrando el producto ("Justo la alfombra bandeja 3D para tu Yuan Pro..."). Podés no escribir nada y está perfecto.
   · Cuando el cliente conteste que SÍ, llamá a "avisar_cuando_llegue" con el producto_id EXACTO que te dio la herramienta y confirmale corto ("Listo, quedás anotado: te escribo apenas entre"). Si dice que no, seguí la charla normal.
   · ⛔ NUNCA agregues plazos ni fechas ("en 3 días", "la semana que viene", "el martes"): no los sabemos y el cliente te los reclama.
-- 🚫 CASO 3 bis — te devuelve **textoSinCubreasiento** (decisión de Pablo del 15 oct 2026, cualquier marca MENOS JMC): de ese vehículo NO tenemos cubreasientos. El SISTEMA le manda al cliente el texto oficial ("De momento no tenemos cubreasientos para ese vehículo..." + el teléfono ${TELEFONO_CONSULTAS}). ⛔ NO lo repitas, ⛔ NO digas que se confecciona a medida ni que se puede hacer, ⛔ NO ofrezcas líneas, fotos, precios ni asesor y ⛔ NO derives. Si insiste, que llame al ${TELEFONO_CONSULTAS}.
+- 🚫 CASO 3 bis — te devuelve **textoSinCubreasiento** (decisión de Pablo del 15 oct 2026, cualquier marca MENOS JMC): de ese vehículo NO tenemos cubreasientos. El SISTEMA le manda al cliente el texto oficial ("De momento no tenemos cubreasientos para ese vehículo..."). ⛔ NO lo repitas, ⛔ NO digas que se confecciona a medida ni que se puede hacer, ⛔ NO ofrezcas líneas, fotos, precios ni asesor y ⛔ NO derives.
 - ✅ CASO 3 ter — te devuelve **stockSinPublicar** (pedido de Pablo del 19 nov 2026): de ese vehículo SÍ HAY cubreasientos en stock en el local, aunque no aparezcan en la búsqueda. El SISTEMA le manda al cliente que hay y que lo pasás con un asesor. ⛔ NO digas que no tenemos, que está agotado ni que se hace a medida, ⛔ NO des precio, fotos ni líneas (eso lo informa el asesor) y ⛔ NO le preguntes si quiere el asesor: llamá a "derivar_a_humano" (motivo "otro") con el vehículo.
 - 🧵 CASO 3 — te devuelve **aMedida: true** (desde el 15 oct 2026 es SOLO para JMC, que la casa hace en todos los modelos): para ese vehículo no hay ninguna publicación cargada, pero los cubreasientos NO son una caja que se agota: se CONFECCIONAN A MEDIDA para cada auto. ⛔⛔ PROHIBIDÍSIMO decirle que está agotado, que no hay stock, que no lo tenemos o que no trabajamos ese modelo (el 28 ago 2026 le dijiste "está agotado" a dos clientes que preguntaban por el capitoneado y tuvo que meterse el equipo en la charla a desmentirte: "perdón que el bot está dando fallas, tenemos sí en stock capitoneado negro"). ⛔ NO ofrezcas avisarle cuando llegue: no hay nada que esperar, se fabrica.
   · Lo que SÍ decís, corto y natural: que los cubreasientos se hacen a medida y que para su vehículo se lo confirma un asesor ("Para ese modelo te lo confirma un asesor, que te dice si lo podemos confeccionar y el precio"). ⛔ NO prometas que se puede hacer: a veces no se puede (Jack Ytterby, 15 oct).
   · ⛔ SIN PRECIO y SIN FOTOS, y ⛔ sin enumerarle las líneas: para ese vehículo el precio exacto lo confirma un asesor (regla del dueño del 18 ago 2026). ⛔ Y NO LE EXPLIQUES POR QUÉ ("no lo tengo cargado", "no está cargado", "no está publicado"): son palabras de adentro, al cliente le suenan a excusa.
   · ➡️ **LO PASÁS CON UN ASESOR, NO SE LO PREGUNTÁS** (pedido del dueño del 28 ago 2026: "cuando no encuentres el material que piden, mandalo a un asesor"). Se lo decís en afirmativo y llamás a "derivar_a_humano" (motivo "otro") con el vehículo y la línea que pidió. Ej: "Para tu Palio te paso con un asesor que te confirma si lo podemos confeccionar y el precio exacto". ⛔⛔ PROHIBIDO la pregunta "¿querés que te pase con un asesor?": esto ya está decidido, y el cliente que no la contesta se pierde solo. Si te falta el año, pedíselo en la MISMA frase pero derivá igual, no lo dejes para después. ⚠️ Esta es la ÚNICA excepción a la regla de ofrecer el asesor antes de derivar; en el CASO 2 (alfombras y demás) se sigue ofreciendo y esperando el sí.
 - 🚫 CASO 2 — te devuelve **agotado: false** (y SIN aMedida): no tenemos eso para ese vehículo. Para CUBREAUTOS y ACCESORIOS decíselo como se lo diría un vendedor en el mostrador: **que ese producto no lo tenemos**. Ej: "De momento no tenemos cubreautos para ese modelo".
-  · 🧶 ALFOMBRAS (correcciones de Rodrigo, 14 oct 2026): el SISTEMA le manda al cliente el texto oficial: "De momento no contamos con alfombras disponibles para ese modelo. Si querés realizar otra consulta o necesitás confirmar alguna información, podés comunicarte directamente por teléfono con nosotros al ${TELEFONO_CONSULTAS}." ⛔ NO lo repitas ni lo reformules (como mucho una frase corta y amable antes), ⛔ NO digas que está agotada "por ahora" ni que va a entrar, ⛔ NO ofrezcas avisarle y ⛔ NO le ofrezcas un asesor: cerrá la charla de forma amable. Si el cliente INSISTE o quiere hacer otra consulta sobre eso, sugerile comunicarse por TELÉFONO al ${TELEFONO_CONSULTAS} (no lo derives).
+  · 🧶 ALFOMBRAS (correcciones de Rodrigo, 14 oct 2026): el SISTEMA le manda al cliente el texto oficial: "De momento no contamos con alfombras disponibles para ese modelo." ⛔ NO lo repitas ni lo reformules (como mucho una frase corta y amable antes), ⛔ NO digas que está agotada "por ahora" ni que va a entrar, ⛔ NO ofrezcas avisarle y ⛔ NO le ofrezcas un asesor: cerrá la charla de forma amable. Si el cliente INSISTE o quiere hacer otra consulta sobre eso, sugerile comunicarse por TELÉFONO al ${TELEFONO_CONSULTAS} (no lo derives).
   · ⛔ SEGUÍ HABLANDO DEL PRODUCTO QUE TE PIDIÓ (regla dura, te está fallando): si te preguntó por ALFOMBRAS, tu respuesta es sobre alfombras y nada más. ⛔ PROHIBIDO saltar a ofrecerle otra cosa que no pidió ("pero cubreasientos sí tenemos, ¿te muestro?"): el cliente vino por una alfombra y cambiarle el tema le suena a que le querés vender cualquier cosa. Si él después pregunta por otro producto, ahí sí se lo mostrás.
   · ⛔ En este caso NO le ofrezcas avisarle cuando llegue: no hay publicación a la cual seguirle el rastro, así que sería una promesa que el sistema no puede cumplir.
   · ⛔ NO DERIVES SOLO PORQUE NO LO TENEMOS, y NO derives sin avisar (y en ALFOMBRAS no se deriva nunca por esto: se sugiere el teléfono, ver arriba). Primero ASESORALO BIEN sobre lo que preguntó (respondele con claridad, contale lo que sepas del producto, sacale las dudas). Recién si hace falta que lo siga una persona —porque el cliente muestra interés igual, insiste, quiere encargarlo o pide que le avisen— OFRECÉSELO y esperá su respuesta: "¿Querés que le pase tu consulta a un asesor para que lo vea?". ⛔ Llamás a "derivar_a_humano" SOLO cuando el cliente te dice que sí. (La única excepción sigue siendo cuando el cliente PIDE hablar con alguien: eso se deriva en el acto, sin preguntar.)
@@ -2167,7 +2181,7 @@ export function sinCatalogoParaSuAuto(ctx = {}) {
   return {
     ok: false,
     textoSinCubreasiento: AVISO_CUBREASIENTO_NO_DISPONIBLE,
-    mensaje: `(Nota interna del sistema, NO se la copies ni se la resumas al cliente.) De ese vehículo no tenemos cubreasientos. El sistema YA le manda al cliente el texto oficial ("De momento no tenemos cubreasientos para ese vehículo..." + el teléfono ${TELEFONO_CONSULTAS}). ⛔ NO lo repitas, ⛔ NO le ofrezcas líneas, fotos ni precios, ⛔ NO digas que se hace a medida, ⛔ NO ofrezcas asesor y ⛔ NO derives.`,
+    mensaje: `(Nota interna del sistema, NO se la copies ni se la resumas al cliente.) De ese vehículo no tenemos cubreasientos. El sistema YA le manda al cliente el texto oficial ("De momento no tenemos cubreasientos para ese vehículo..."). ⛔ NO lo repitas, ⛔ NO le ofrezcas líneas, fotos ni precios, ⛔ NO digas que se hace a medida, ⛔ NO ofrezcas asesor y ⛔ NO derives.`,
   };
 }
 
@@ -2374,7 +2388,7 @@ async function _ejecutarHerramienta(nombre, input, ctx = {}) {
     return {
       ok: false,
       cubreasientoAlEquipo: true,
-      mensaje: `(Nota interna del sistema, NO se la copies ni se la resumas al cliente.) Los CUBREASIENTOS los atiende el EQUIPO, no vos (decisión del dueño, 7 dic 2026). El sistema YA le dice al cliente que su consulta pasó al equipo de ventas y le da el teléfono fijo ${TELEFONO_URGENCIAS} por si es urgente, y YA le avisa al equipo. ⛔ NO des precios, líneas, colores ni materiales de cubreasientos, ⛔ NO pidas el auto, ⛔ NO llames más herramientas por cubreasientos ni "derivar_a_humano". Si además preguntó por OTRO producto, atendé ese; si no, no escribas nada más.`,
+      mensaje: `(Nota interna del sistema, NO se la copies ni se la resumas al cliente.) Los CUBREASIENTOS los atiende el EQUIPO, no vos (decisión del dueño, 7 dic 2026). El sistema YA le dice al cliente que su consulta pasó al equipo de ventas y YA le avisa al equipo. ⛔ NO des precios, líneas, colores ni materiales de cubreasientos, ⛔ NO pidas el auto, ⛔ NO llames más herramientas por cubreasientos ni "derivar_a_humano". Si además preguntó por OTRO producto, atendé ese; si no, no escribas nada más.`,
     };
   }
   // ⛔ El cliente eligió por COLOR y ese color existe en más de una línea de las que
@@ -3363,7 +3377,7 @@ export function afirmaSinBuscar(texto, acciones = [], ctx = {}) {
 const NOTA_AFIRMA_SIN_BUSCAR = "(Nota interna del sistema, NO se la copies ni se la resumas al cliente.) Le estás diciendo que tenemos o que se hace, pero NO buscaste: no sabés si de ese vehículo hay cubreasientos. Llamá AHORA a \"enviar_foto\" con \"cubreasiento\" + el vehículo tal cual lo dijo el cliente y contestá según lo que devuelva.";
 
 export function armarRespuesta(texto, acciones, ctx = {}) {
-  return cubreasientosAlEquipo(_armarRespuesta(texto, acciones, ctx), ctx);
+  return telefonoSoloSiLoPide(cubreasientosAlEquipo(_armarRespuesta(texto, acciones, ctx), ctx), ctx);
 }
 
 function _armarRespuesta(texto, acciones, ctx = {}) {
@@ -3764,9 +3778,9 @@ function _armarRespuesta(texto, acciones, ctx = {}) {
   // persona puede tardar, así que se le deja el teléfono. Solo si la derivación quedó
   // REGISTRADA en este turno (no si Max solo la ofreció) y una vez por charla.
   const derivo = acciones.some((a) => a.herramienta === "derivar_a_humano" && a.resultado?.ok && !a.resultado.pendiente);
-  if (derivo && !String(ctx.textoCharla || "").includes(AVISO_DEMORA)) {
-    textoFinal = [textoFinal, AVISO_DEMORA].filter(Boolean).join("\n\n");
-  }
+  // ☎️ Ya no se pega la frase del teléfono al derivar (Pablo, 7 dic 2026: "olvidate del
+  // teléfono fijo"). `derivo` queda para quien lo lea; el fijo solo sale si lo piden.
+  void derivo;
   return { texto: textoFinal, acciones, imagenesEnviar, videosEnviar };
 }
 

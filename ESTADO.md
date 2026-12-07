@@ -37,6 +37,13 @@ QR, `WHATSAPP_ON` o revinculación es **historia, no instrucciones**.
 - **Número de avisos:** el equipo pasó el **098 076 287** → `NUMERO_AVISOS=59898076287` en Render
   (reemplaza al 096 895 164, que rebotaba con 131026 desde septiembre). Los avisos salen por la
   plantilla `aviso_equipo_max`: ese celular NO necesita escribirle a Max para recibirlos.
+- **☎️ SIN TELÉFONO FIJO (misma tarde, pisa lo de arriba):** Pablo: "olvidate del teléfono fijo, que
+  solo quede en la memoria de Max por si alguien quiere hablar personalmente" y "si tiene que derivar
+  sea al equipo; si no tenemos, que avise que no tenemos". Se sacó el 2901 5588 del texto de
+  cubreasientos, de los "de momento no tenemos…" (alfombras, cubreasientos, Yuan Pro híbrida) y ya no
+  se pega la frase de demora al derivar. Max da el fijo SOLO si el cliente pide un teléfono o hablar
+  personalmente (o pregunta por un feriado); si lo ofrece por su cuenta, `telefonoSoloSiLoPide`
+  (cerebro.js) le borra la oración.
 - **Pruebas:** `src/cubreasientos_al_equipo.test.mjs` y `test_cubreasientos_al_equipo_e2e.mjs` (IA real, queda solo en la Mac).
 
 ## 🚨 SESIÓN 19 nov — LOS AVISOS AL EQUIPO ESTUVIERON MUDOS ~2 MESES
