@@ -1,3 +1,7 @@
+// Estas pruebas cubren el flujo VIEJO de cubreasientos (Max cotiza y vende). Desde el
+// 7 dic 2026 todo lo de cubreasientos va al equipo (cubreasientos_al_equipo.test.mjs);
+// el flujo viejo sigue vivo detrás de CUBREASIENTOS_AL_EQUIPO=0 y acá se prueba así.
+process.env.CUBREASIENTOS_AL_EQUIPO = "0";
 // Auditoría de 100 charlas reales (15 oct 2026). Tres fallas que eran del CÓDIGO,
 // no del modelo:
 //  1. El texto del anuncio ("…la mejor calidad de cubreasientos…") contaba como si

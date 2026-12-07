@@ -383,7 +383,7 @@ async function procesarEntrante(msg, value) {
       ultimaConfirmacionAvisos = Date.now();
       try {
         marcarEnviado(await enviarTextoMeta(tel,
-          "✅ Canal de avisos activo: los avisos de Max (derivaciones, ventas y turnos) llegan a este número.\n\nOJO: WhatsApp cierra el canal si pasan 24 h sin que me escribas. Un mensaje cualquiera por día (un \"ok\") lo mantiene abierto."));
+          "✅ Canal de avisos activo: los avisos de Max (derivaciones, ventas y turnos) llegan a este número. No hace falta que le escribas a Max para seguir recibiéndolos."));
       } catch (e) { console.log("⚠ no pude confirmar el canal de avisos:", e.message); }
     }
     return;

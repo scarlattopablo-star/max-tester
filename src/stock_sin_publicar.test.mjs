@@ -1,3 +1,7 @@
+// Estas pruebas cubren el flujo VIEJO de cubreasientos (Max cotiza y vende). Desde el
+// 7 dic 2026 todo lo de cubreasientos va al equipo (cubreasientos_al_equipo.test.mjs);
+// el flujo viejo sigue vivo detrás de CUBREASIENTOS_AL_EQUIPO=0 y acá se prueba así.
+process.env.CUBREASIENTOS_AL_EQUIPO = "0";
 // Stock sin publicar (pedido de Pablo, 19 nov 2026): cubreasientos que hay en el
 // local pero que Mercado Libre no muestra. Max dice que SÍ HAY y deriva, sin precio.
 import test from "node:test";

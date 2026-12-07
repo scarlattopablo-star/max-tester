@@ -1,3 +1,7 @@
+// Estas pruebas cubren el flujo VIEJO de cubreasientos (Max cotiza y vende). Desde el
+// 7 dic 2026 todo lo de cubreasientos va al equipo (cubreasientos_al_equipo.test.mjs);
+// el flujo viejo sigue vivo detrás de CUBREASIENTOS_AL_EQUIPO=0 y acá se prueba así.
+process.env.CUBREASIENTOS_AL_EQUIPO = "0";
 // Correcciones de Rodrigo (14 oct 2026) — reemplaza al test de "ALFOMBRAS QUE ESTÁN
 // ENTRANDO" (5 oct), que Rodrigo pidió sacar: "el bot no debe decir ni insinuar que
 // están ingresando".

@@ -1,3 +1,7 @@
+// Estas pruebas cubren el flujo VIEJO de cubreasientos (Max cotiza y vende). Desde el
+// 7 dic 2026 todo lo de cubreasientos va al equipo (cubreasientos_al_equipo.test.mjs);
+// el flujo viejo sigue vivo detrás de CUBREASIENTOS_AL_EQUIPO=0 y acá se prueba así.
+process.env.CUBREASIENTOS_AL_EQUIPO = "0";
 // Test de la DISPONIBILIDAD A PEDIDO (pedido de Pablo, 2 sep 2026: "activamos
 // artículos que recién están disponibles a los 21 días; Max los vendía como si
 // estuvieran en el local"). Sin red y sin IA.
