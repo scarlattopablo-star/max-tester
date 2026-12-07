@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0d0d10" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Depósito" />
+<meta name="robots" content="noindex" />
+<title>Depósito — La Casa del Cubreasiento</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --bg:#0d0d10; --s1:#17171d; --s2:#1e1e25; --linea:#2a2a33;
+    --rojo:#c81e1e; --rojo2:#e93b3b; --crema:#bebec6; --tenue:#7d7d88;
+    --ok:#2fbf71; --ok2:#123b26; --mal:#e93b3b; --aviso:#e0a53a;
+    --tit:"Bebas Neue","Arial Narrow",sans-serif; --txt:"Montserrat",-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body{ margin:0; height:100%; background:#050507; color:#fff; font-family:var(--txt); }
+  button,input{ font-family:inherit; }
+  button{ cursor:pointer; border:0; color:inherit; background:none; }
+  .oculto{ display:none !important; }
+
+  /* El "teléfono": a pantalla completa en el celular, centrado en una compu. */
+  #app{ position:relative; max-width:480px; height:100dvh; margin:0 auto; background:var(--bg); overflow:hidden; display:flex; flex-direction:column;
+        background-image:radial-gradient(120% 46% at 50% -12%, rgba(200,30,30,.34), transparent 62%); }
+  @media (min-width:520px){ body{ display:flex; align-items:center; justify-content:center; }
+    #app{ width:420px; height:min(880px,96dvh); border-radius:38px; border:1px solid var(--linea); box-shadow:0 40px 120px rgba(0,0,0,.7); } }
+
+  .marca{ line-height:1; }
+  .marca small{ display:block; font-size:10px; letter-spacing:.42em; color:var(--crema); font-weight:600; }
+  .marca b{ display:block; font-family:var(--tit); font-weight:400; font-size:30px; letter-spacing:.04em; margin-top:4px; }
+  .marca b i{ font-style:normal; color:var(--rojo2); }
+
+  /* ── Entrada ── */
+  #entrada{ flex:1; display:flex; flex-direction:column; justify-content:center; padding:32px 28px calc(28px + env(safe-area-inset-bottom)); }
+  #entrada .marca b{ font-size:52px; }
+  #entrada .sello{ display:inline-flex; align-items:center; gap:8px; margin-top:18px; padding:7px 12px; border:1px solid var(--linea); border-radius:99px; font-size:11px; letter-spacing:.2em; font-weight:600; color:var(--crema); background:rgba(23,23,29,.7); }
+  #entrada .sello::before{ content:""; width:7px; height:7px; border-radius:50%; background:var(--rojo2); box-shadow:0 0 10px var(--rojo2); }
+  #entrada p{ color:var(--crema); font-size:14px; line-height:1.55; margin:22px 0 26px; }
+  .campo{ width:100%; height:58px; border-radius:16px; border:1px solid var(--linea); background:var(--s1); color:#fff; font-size:17px; padding:0 18px; outline:none; }
+  .campo:focus{ border-color:var(--rojo2); }
+  #pin{ text-align:center; font-size:26px; letter-spacing:.5em; font-weight:600; }
+  .btn{ width:100%; height:58px; border-radius:16px; background:linear-gradient(180deg,var(--rojo2),var(--rojo)); font-weight:700; font-size:15px; letter-spacing:.06em; text-transform:uppercase; box-shadow:0 10px 28px rgba(200,30,30,.36); display:flex; align-items:center; justify-content:center; gap:10px; }
+  .btn:active{ transform:scale(.985); }
+  .btn.gris{ background:var(--s2); border:1px solid var(--linea); box-shadow:none; }
+  .btn.verde{ background:var(--ok2); border:1px solid var(--ok); color:var(--ok); box-shadow:none; }
+  .btn.chico{ height:46px; font-size:13px; border-radius:13px; }
+  .enlace{ color:var(--crema); font-size:13px; text-decoration:underline; text-underline-offset:4px; padding:14px; display:block; margin:6px auto 0; }
+  #errorPin{ color:var(--rojo2); font-size:13px; min-height:20px; margin:10px 2px; text-align:center; }
+
+  /* ── App ── */
+  header{ padding:calc(16px + env(safe-area-inset-top)) 20px 12px; display:flex; align-items:flex-end; justify-content:space-between; }
+  header .tag{ font-size:10px; letter-spacing:.2em; font-weight:700; padding:6px 10px; border-radius:99px; border:1px solid var(--linea); color:var(--crema); background:rgba(23,23,29,.7); }
+  header .tag.demo{ color:var(--aviso); border-color:rgba(224,165,58,.5); }
+  main{ flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:6px 16px 120px; }
+  h2{ font-family:var(--tit); font-weight:400; font-size:26px; letter-spacing:.04em; margin:18px 4px 10px; }
+  .sub{ color:var(--tenue); font-size:12.5px; margin:-4px 4px 12px; line-height:1.5; }
+
+  .gran{ width:100%; border-radius:24px; padding:22px 20px; text-align:left; display:flex; align-items:center; gap:16px; background:linear-gradient(135deg,#d92626 0%,#8f1212 100%); box-shadow:0 18px 40px rgba(200,30,30,.35), inset 0 1px 0 rgba(255,255,255,.18); }
+  .gran:active{ transform:scale(.985); }
+  .gran .ico{ width:58px; height:58px; border-radius:17px; background:rgba(0,0,0,.26); display:grid; place-items:center; flex:none; }
+  .gran b{ display:block; font-family:var(--tit); font-weight:400; font-size:27px; letter-spacing:.04em; line-height:1; }
+  .gran span{ display:block; font-size:12.5px; opacity:.86; margin-top:6px; line-height:1.4; }
+
+  .numeros{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:12px; }
+  .numeros div{ background:var(--s1); border:1px solid var(--linea); border-radius:18px; padding:14px 16px; }
+  .numeros b{ font-family:var(--tit); font-weight:400; font-size:36px; line-height:1; display:block; }
+  .numeros span{ font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--tenue); font-weight:600; }
+  .numeros .v b{ color:var(--ok); }
+
+  .seg{ display:flex; background:var(--s1); border:1px solid var(--linea); border-radius:14px; padding:4px; margin:18px 0 12px; }
+  .seg button{ flex:1; height:38px; border-radius:10px; font-size:12.5px; font-weight:600; color:var(--tenue); }
+  .seg button.on{ background:var(--s2); color:#fff; box-shadow:inset 0 0 0 1px var(--linea); }
+
+  .venta{ width:100%; display:flex; align-items:center; gap:12px; text-align:left; background:var(--s1); border:1px solid var(--linea); border-radius:18px; padding:10px; margin-bottom:9px; }
+  .venta:active{ background:var(--s2); }
+  .foto{ width:62px; height:62px; border-radius:13px; background:#fff center/cover no-repeat; flex:none; display:grid; place-items:center; }
+  .foto.vacia{ background:var(--s2); border:1px solid var(--linea); }
+  .venta .t{ flex:1; min-width:0; }
+  .venta .t b{ display:block; font-size:13.5px; font-weight:600; line-height:1.3; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .venta .t span{ display:block; font-size:11.5px; color:var(--tenue); margin-top:4px; }
+  .lugar{ flex:none; font-family:var(--tit); font-size:22px; letter-spacing:.05em; line-height:1; padding:8px 10px 6px; border-radius:10px; border:1.5px solid var(--rojo2); color:#fff; background:rgba(200,30,30,.14); }
+  .lugar.no{ border-color:var(--linea); border-style:dashed; color:var(--tenue); background:none; font-family:var(--txt); font-size:10.5px; font-weight:600; letter-spacing:.06em; padding:8px; }
+  .lugar.ok{ border-color:var(--ok); background:var(--ok2); color:var(--ok); }
+  .vacio{ text-align:center; color:var(--tenue); font-size:13px; padding:34px 20px; line-height:1.6; }
+
+  /* ── Detalle de la venta ── */
+  .volver{ display:flex; align-items:center; gap:6px; color:var(--crema); font-size:13px; font-weight:600; padding:8px 4px; }
+  .pasos{ display:flex; gap:6px; margin:6px 2px 14px; }
+  .pasos i{ flex:1; height:4px; border-radius:4px; background:var(--linea); }
+  .pasos i.on{ background:var(--rojo2); } .pasos i.fin{ background:var(--ok); }
+  .item{ background:var(--s1); border:1px solid var(--linea); border-radius:22px; overflow:hidden; margin-bottom:12px; }
+  .item.ok{ border-color:rgba(47,191,113,.55); }
+  .item .arriba{ display:flex; gap:14px; padding:14px; }
+  .item .foto{ width:92px; height:92px; border-radius:16px; }
+  .item h3{ margin:0; font-size:15px; font-weight:600; line-height:1.3; }
+  .item .dato{ font-size:12px; color:var(--crema); margin-top:6px; line-height:1.5; }
+  .item .dato b{ color:#fff; font-weight:600; }
+  .cant{ display:inline-block; margin-top:8px; font-size:11px; font-weight:700; letter-spacing:.08em; padding:4px 9px; border-radius:99px; background:var(--s2); border:1px solid var(--linea); }
+  .cant.varios{ background:rgba(224,165,58,.14); border-color:rgba(224,165,58,.6); color:var(--aviso); }
+  .donde{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 16px; border-top:1px solid var(--linea); background:var(--s2); }
+  .donde small{ display:block; font-size:10.5px; letter-spacing:.2em; font-weight:700; color:var(--tenue); text-transform:uppercase; }
+  .donde strong{ display:block; font-family:var(--tit); font-weight:400; font-size:54px; line-height:.95; letter-spacing:.04em; margin-top:4px; }
+  .donde strong.no{ font-family:var(--txt); font-size:15px; font-weight:600; color:var(--aviso); letter-spacing:0; line-height:1.3; margin-top:6px; }
+  .donde .cambiar{ font-size:12px; color:var(--crema); text-decoration:underline; text-underline-offset:3px; padding:8px 0 8px 8px; }
+  .item .abajo{ padding:12px 14px 14px; }
+  .listo{ border-radius:22px; padding:20px; text-align:center; background:var(--ok2); border:1px solid var(--ok); margin-bottom:12px; }
+  .listo b{ display:block; font-family:var(--tit); font-weight:400; font-size:30px; letter-spacing:.05em; color:var(--ok); }
+  .listo span{ font-size:13px; color:#cfeedd; }
+
+  /* ── Barra de abajo ── */
+  nav{ position:absolute; left:0; right:0; bottom:0; display:flex; align-items:flex-end; justify-content:space-around; padding:10px 18px calc(12px + env(safe-area-inset-bottom)); background:linear-gradient(180deg,transparent,rgba(13,13,16,.94) 34%); }
+  nav button{ width:92px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:10.5px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--tenue); padding:6px 0; }
+  nav button.on{ color:#fff; }
+  nav .fab{ width:68px; height:68px; border-radius:50%; background:linear-gradient(180deg,var(--rojo2),var(--rojo)); box-shadow:0 12px 30px rgba(200,30,30,.5), 0 0 0 6px var(--bg); display:grid; place-items:center; margin-bottom:6px; }
+  nav .fab:active{ transform:scale(.95); }
+
+  /* ── Escáner ── */
+  #escaner{ position:absolute; inset:0; z-index:20; background:#000; display:flex; flex-direction:column; }
+  #escaner .cab{ padding:calc(16px + env(safe-area-inset-top)) 18px 14px; display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+  #escaner .cab b{ display:block; font-family:var(--tit); font-weight:400; font-size:26px; letter-spacing:.04em; line-height:1.05; }
+  #escaner .cab span{ display:block; font-size:12.5px; color:var(--crema); margin-top:5px; line-height:1.4; }
+  .cerrar{ width:42px; height:42px; border-radius:50%; background:var(--s2); border:1px solid var(--linea); display:grid; place-items:center; flex:none; }
+  #visor{ position:relative; flex:1; min-height:0; margin:0 14px; border-radius:24px; overflow:hidden; background:#101014; border:1px solid var(--linea); }
+  #cam{ position:absolute; inset:0; }
+  #cam video{ width:100% !important; height:100% !important; object-fit:cover; }
+  #visor .raya{ position:absolute; left:9%; right:9%; top:50%; height:2px; background:var(--rojo2); box-shadow:0 0 16px 2px var(--rojo2); animation:raya 1.9s ease-in-out infinite; pointer-events:none; }
+  @keyframes raya{ 0%,100%{ transform:translateY(-70px);} 50%{ transform:translateY(70px);} }
+  #visor .esq{ position:absolute; width:34px; height:34px; border:3px solid #fff; pointer-events:none; }
+  #visor .e1{ left:7%; top:calc(50% - 96px); border-right:0; border-bottom:0; border-radius:10px 0 0 0; }
+  #visor .e2{ right:7%; top:calc(50% - 96px); border-left:0; border-bottom:0; border-radius:0 10px 0 0; }
+  #visor .e3{ left:7%; top:calc(50% + 62px); border-right:0; border-top:0; border-radius:0 0 0 10px; }
+  #visor .e4{ right:7%; top:calc(50% + 62px); border-left:0; border-top:0; border-radius:0 0 10px 0; }
+  #visor.apagado .esq, #visor.apagado .raya{ display:none; }
+  #sinCam{ position:absolute; inset:0; display:grid; place-items:center; text-align:center; padding:26px; color:var(--crema); font-size:13px; line-height:1.6; }
+  #escaner .pie{ padding:14px 14px calc(16px + env(safe-area-inset-bottom)); }
+  #escaner .fila{ display:flex; gap:8px; }
+  #escaner .fila .campo{ height:50px; font-size:15px; border-radius:13px; }
+  #escaner .fila .btn{ width:96px; height:50px; border-radius:13px; flex:none; font-size:13px; }
+  #pruebas{ margin-top:12px; }
+  #pruebas small{ display:block; font-size:10.5px; letter-spacing:.18em; font-weight:700; color:var(--aviso); margin-bottom:8px; }
+  #pruebas div{ display:flex; gap:8px; overflow-x:auto; padding-bottom:2px; }
+  #pruebas button{ flex:none; padding:10px 13px; border-radius:11px; background:var(--s2); border:1px solid var(--linea); font-size:12px; font-weight:600; white-space:nowrap; }
+
+  /* ── Resultado a pantalla completa ── */
+  #resultado{ position:absolute; inset:0; z-index:30; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:30px 26px calc(30px + env(safe-area-inset-bottom)); animation:entra .22s ease-out; }
+  #resultado.ok{ background:radial-gradient(90% 60% at 50% 30%, #1d7a47, #0a2a18 70%); }
+  #resultado.mal{ background:radial-gradient(90% 60% at 50% 30%, #a51a1a, #2a0808 70%); }
+  @keyframes entra{ from{ transform:scale(1.06);} }
+  #resultado .circ{ width:128px; height:128px; border-radius:50%; display:grid; place-items:center; background:rgba(255,255,255,.14); border:2px solid rgba(255,255,255,.5); animation:pop .4s cubic-bezier(.2,1.5,.4,1); }
+  @keyframes pop{ from{ transform:scale(.4);} }
+  #resultado h1{ font-family:var(--tit); font-weight:400; font-size:50px; letter-spacing:.04em; line-height:1; margin:24px 0 10px; }
+  #resultado p{ font-size:15px; line-height:1.55; margin:0 0 6px; opacity:.94; }
+  #resultado .par{ display:flex; gap:10px; margin:20px 0 4px; width:100%; }
+  #resultado .par div{ flex:1; border-radius:16px; padding:12px; background:rgba(0,0,0,.28); border:1px solid rgba(255,255,255,.2); }
+  #resultado .par small{ display:block; font-size:10px; letter-spacing:.18em; font-weight:700; opacity:.75; }
+  #resultado .par b{ display:block; font-family:var(--tit); font-weight:400; font-size:42px; line-height:1; margin-top:6px; }
+  #resultado .btn{ margin-top:26px; background:#fff; color:#111; box-shadow:none; }
+  #resultado .enlace{ color:#fff; }
+
+  /* ── Hoja que sube desde abajo ── */
+  #velo{ position:absolute; inset:0; z-index:25; background:rgba(0,0,0,.62); display:flex; align-items:flex-end; }
+  #hoja{ width:100%; max-height:86%; overflow-y:auto; background:var(--s1); border-top:1px solid var(--linea); border-radius:26px 26px 0 0; padding:10px 20px calc(22px + env(safe-area-inset-bottom)); animation:sube .22s ease-out; }
+  @keyframes sube{ from{ transform:translateY(40px);} }
+  #hoja::before{ content:""; display:block; width:42px; height:4px; border-radius:4px; background:var(--linea); margin:0 auto 14px; }
+  #hoja h2{ margin:4px 0 6px; }
+  #hoja p{ color:var(--crema); font-size:13px; line-height:1.55; margin:0 0 14px; }
+  #hoja .btn{ margin-top:10px; }
+  #hoja .cod{ font-family:ui-monospace,Menlo,monospace; font-size:12px; word-break:break-all; background:var(--bg); border:1px solid var(--linea); border-radius:12px; padding:10px 12px; color:var(--crema); margin-bottom:12px; }
+  .rapidos{ display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 4px; }
+  .rapidos button{ padding:9px 12px; border-radius:10px; background:var(--s2); border:1px solid var(--linea); font-family:var(--tit); font-size:18px; letter-spacing:.05em; }
+
+  /* ── Lugares ── */
+  .estante{ background:var(--s1); border:1px solid var(--linea); border-radius:18px; padding:12px 14px; margin-bottom:9px; display:flex; gap:14px; align-items:flex-start; }
+  .estante ul{ margin:2px 0 0; padding:0; list-style:none; flex:1; min-width:0; }
+  .estante li{ font-size:12.5px; line-height:1.4; color:var(--crema); padding:3px 0; }
+  .rango{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px; }
+  .rango label{ font-size:10.5px; letter-spacing:.14em; font-weight:700; color:var(--tenue); text-transform:uppercase; }
+  .rango .campo{ height:48px; margin-top:6px; text-align:center; font-weight:600; border-radius:12px; }
+  #muestra{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:14px; }
+  .etq{ background:#fff; color:#111; border-radius:14px; padding:12px 10px 10px; text-align:center; }
+  .etq svg{ width:100%; height:auto; display:block; }
+  .etq b{ display:block; font-family:var(--tit); font-weight:400; font-size:34px; letter-spacing:.05em; line-height:1; margin-top:6px; }
+  .etq small{ font-size:8px; letter-spacing:.2em; font-weight:700; color:#c81e1e; }
+
+  #aviso{ position:absolute; left:16px; right:16px; bottom:116px; z-index:40; padding:13px 16px; border-radius:14px; background:#fff; color:#111; font-size:13px; font-weight:600; text-align:center; box-shadow:0 14px 40px rgba(0,0,0,.5); animation:sube .2s ease-out; }
+  .gira{ width:26px; height:26px; border-radius:50%; border:3px solid var(--linea); border-top-color:var(--rojo2); animation:gira .8s linear infinite; margin:40px auto; }
+  @keyframes gira{ to{ transform:rotate(360deg);} }
+
+  /* Imprimir: solo las etiquetas de lugar. */
+  #imprimir{ display:none; }
+  @media print{
+    html,body{ background:#fff; height:auto; }
+    #app{ display:none !important; }
+    #imprimir{ display:grid; grid-template-columns:repeat(3,1fr); gap:6mm; padding:8mm; }
+    #imprimir .etq{ border:1px dashed #999; border-radius:3mm; padding:5mm 4mm 4mm; break-inside:avoid; }
+    #imprimir .etq b{ font-size:44pt; } #imprimir .etq small{ font-size:7pt; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Entrada -->
+  <section id="entrada">
+    <div class="marca"><small>LA CASA DEL</small><b>CUBRE<i>ASIENTO</i></b></div>
+    <div><span class="sello">DEPÓSITO · CONTROL DE RETIRO</span></div>
+    <p>Escaneá la etiqueta de Mercado Libre, andá al lugar que te marca y confirmá con un segundo escaneo. Sin leer, sin buscar, sin errores.</p>
+    <input id="pin" class="campo" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" maxlength="12" />
+    <div id="errorPin"></div>
+    <button class="btn" id="entrar">Entrar</button>
+    <button class="enlace" id="verDemo">Probar la demo con ventas de ejemplo</button>
+  </section>
+
+  <!-- App -->
+  <section id="dentro" class="oculto" style="flex:1;display:flex;flex-direction:column;min-height:0">
+    <header>
+      <div class="marca"><small>LA CASA DEL</small><b>CUBRE<i>ASIENTO</i></b></div>
+      <button class="tag" id="tag">DEPÓSITO</button>
+    </header>
+    <main id="main"></main>
+    <nav>
+      <button id="navVentas" class="on"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg>Ventas</button>
+      <button id="navEscanear" aria-label="Escanear"><span class="fab"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span></button>
+      <button id="navLugares"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18M3 12h18M3 20h18M5 4v16M19 4v16"/><rect x="8" y="7" width="4" height="5"/><rect x="13" y="15" width="4" height="5"/></svg>Lugares</button>
+    </nav>
+  </section>
+
+  <!-- Escáner -->
+  <section id="escaner" class="oculto">
+    <div class="cab">
+      <div><b id="escTit"></b><span id="escSub"></span></div>
+      <button class="cerrar" id="escCerrar" aria-label="Cerrar"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div id="visor">
+      <div id="cam"></div>
+      <div id="sinCam" class="oculto"></div>
+      <i class="esq e1"></i><i class="esq e2"></i><i class="esq e3"></i><i class="esq e4"></i><i class="raya"></i>
+    </div>
+    <div class="pie">
+      <div class="fila">
+        <input id="manual" class="campo" autocomplete="off" autocapitalize="characters" placeholder="O escribí el código" />
+        <button class="btn" id="manualOk">Listo</button>
+      </div>
+      <div id="pruebas" class="oculto"><small>DEMO · SIMULAR UNA LECTURA</small><div></div></div>
+    </div>
+  </section>
+
+  <section id="velo" class="oculto"><div id="hoja"></div></section>
+  <section id="resultado" class="oculto"></section>
+  <div id="aviso" class="oculto"></div>
+</div>
+<div id="imprimir"></div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const normLugar = (s) => String(s || "").toUpperCase().replace(/^UBI:/, "").replace(/[^A-Z0-9-]/g, "").slice(0, 20);
+const E = { pin: "", demo: false, ventas: [], lugares: [], vista: "ventas", filtro: "pend", ventaId: null };
+
+// ── Dos motores con la misma forma: el servidor de Max (ventas reales de Mercado
+//    Libre) y la demo (ventas de ejemplo, todo queda en este celular). ──────────
+const real = {
+  async pedir(ruta, cuerpo) {
+    const r = await fetch("/api/deposito/" + ruta, {
+      method: cuerpo ? "POST" : "GET",
+      headers: { "x-deposito-pin": E.pin, ...(cuerpo ? { "Content-Type": "application/json" } : {}) },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.error || "fallo"), { estado: r.status, motivo: j.motivo });
+    return j;
+  },
+  ventas: (fresco) => real.pedir("ventas" + (fresco ? "?fresco=1" : "")),
+  escanear: (c) => real.pedir("escanear?codigo=" + encodeURIComponent(c)),
+  verificar: (venta, clave, lugar) => real.pedir("verificar", { venta, clave, lugar }),
+  lugar: (clave, lugar, titulo) => real.pedir("lugar", { clave, lugar, titulo }),
+  lugares: () => real.pedir("lugares"),
+};
+
+const demo = {
+  d: null,
+  guardar() { try { localStorage.setItem("dep_demo", JSON.stringify(this.d)); } catch {} },
+  async iniciar(deCero) {
+    if (!deCero) { try { this.d = JSON.parse(localStorage.getItem("dep_demo") || "null"); } catch {} }
+    if (this.d?.ventas?.length) return;
+    // Productos y fotos reales del catálogo, para que la demo se vea como va a ser.
+    let prods = [];
+    try {
+      const c = await (await fetch("/api/catalogo")).json();
+      const todos = (c.productos || []).filter((p) => p.img);
+      const de = (re) => todos.filter((p) => re.test(p.n));
+      const alf = de(/^alfombra(?!.*ba[uú]l)/i);
+      for (const p of [alf[0], de(/volante/i)[0], alf[1], de(/alfombra.*ba[uú]l/i)[0], alf[2], de(/funda|cobertor|cubre ?asiento/i)[0], ...todos]) {
+        if (prods.length >= 6) break;
+        if (p && !prods.includes(p)) prods.push(p);
+      }
+    } catch {}
+    const resp = ["Alfombra Bandeja 5D Omoda E5 Premium", "Cubrevolante Cuero Negro", "Alfombra Montana Bandeja Negro", "Alfombra Baúl Montana", "Alfombra Bandeja Hilux 2024", "Funda Cubre Auto Impermeable"];
+    const P = resp.map((n, i) => {
+      const p = prods[i] || { id: "MLU" + (900 + i), n, img: "" };
+      return { itemId: p.id, variationId: "", titulo: p.n, variante: i === 1 ? "Color: Negro" : "", sku: "LC-" + String(1040 + i * 7), cantidad: 1, img: p.img || "", clave: "SKU:LC-" + String(1040 + i * 7) };
+    });
+    const v = (n, min, items) => ({ id: String(44512345678 + n), envio: String(44512345678 + n), ordenes: [String(2000020051480602 + n)], pack: "", fecha: new Date(Date.now() - min * 60e3).toISOString(), items });
+    this.d = {
+      ventas: [v(0, 18, [P[0]]), v(1, 47, [{ ...P[1], cantidad: 2 }]), v(2, 95, [P[2], P[3]]), v(3, 160, [P[4]]), v(4, 240, [P[5]])],
+      lugares: { [P[0].clave]: "A-01", [P[1].clave]: "A-04", [P[2].clave]: "B-02", [P[3].clave]: "B-03", [P[5].clave]: "C-01" },
+      titulos: Object.fromEntries(P.map((p) => [p.clave, p.titulo])),
+      control: {},
+    };
+    this.guardar();
+  },
+  con(v) {
+    const ok = this.d.control[v.id] || [];
+    const items = v.items.map((i) => ({ ...i, lugar: this.d.lugares[i.clave] || "", verificado: ok.includes(i.clave) }));
+    return { ...v, items, cerrada: items.every((i) => i.verificado) };
+  },
+  async ventas() { return { autorizado: true, ventas: this.d.ventas.map((v) => this.con(v)) }; },
+  async lugares() { return { lugares: Object.entries(this.d.lugares).map(([clave, lugar]) => ({ clave, lugar, titulo: this.d.titulos[clave] || clave })) }; },
+  async escanear(texto) {
+    const t = String(texto || "").trim();
+    if (/^UBI:/i.test(t) || /^[a-z]{1,3}-?\d{1,3}$/i.test(t)) {
+      const lugar = normLugar(t);
+      return { tipo: "lugar", lugar, productos: (await this.lugares()).lugares.filter((l) => l.lugar === lugar) };
+    }
+    let c = t.match(/\d{9,}/g) || [];
+    try { const j = JSON.parse(t); if (j.id) c = [String(j.id), ...c]; } catch {}
+    if (!c.length) return { tipo: "desconocido" };
+    const v = this.d.ventas.find((x) => c.includes(x.envio) || x.ordenes.some((o) => c.includes(o)));
+    return v ? { tipo: "venta", venta: this.con(v) } : { tipo: "no_encontrada", candidatos: c };
+  },
+  async verificar(ventaId, clave, lugarLeido) {
+    const v = this.d.ventas.find((x) => x.id === ventaId);
+    const esperado = this.d.lugares[clave] || "", leido = normLugar(lugarLeido);
+    if (!esperado) return { ok: false, motivo: "sin_lugar", leido };
+    if (leido !== esperado) return { ok: false, motivo: "lugar_equivocado", esperado, leido };
+    this.d.control[v.id] = [...new Set([...(this.d.control[v.id] || []), clave])];
+    this.guardar();
+    const venta = this.con(v);
+    return { ok: true, esperado, cerrada: venta.cerrada, venta };
+  },
+  async lugar(clave, lugar, titulo) {
+    const l = normLugar(lugar);
+    if (!clave || !l) return { ok: false };
+    this.d.lugares[clave] = l; if (titulo) this.d.titulos[clave] = titulo;
+    this.guardar();
+    return { ok: true, clave, lugar: l };
+  },
+};
+const api = () => (E.demo ? demo : real);
+
+// ── Utilidades de pantalla ───────────────────────────────────────────────────
+let _tAviso;
+function avisar(texto) { const a = $("aviso"); a.textContent = texto; a.classList.remove("oculto"); clearTimeout(_tAviso); _tAviso = setTimeout(() => a.classList.add("oculto"), 2600); }
+const vibrar = (p) => { try { navigator.vibrate?.(p); } catch {} };
+function hace(fecha) {
+  const m = Math.max(1, Math.round((Date.now() - new Date(fecha).getTime()) / 60e3));
+  if (m < 60) return `hace ${m} min`;
+  const h = Math.round(m / 60);
+  return h < 24 ? `hace ${h} h` : `hace ${Math.round(h / 24)} d`;
+}
+// Mercado Libre da la miniatura (-I); la misma foto en grande termina en -O.
+const fotoHtml = (img) => img
+  ? `<div class="foto" style="background-image:url('${esc(String(img).replace(/-I\.jpg$/, "-O.jpg"))}'),url('${esc(img)}')"></div>`
+  : `<div class="foto vacia"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7d7d88" stroke-width="1.6" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg></div>`;
+const ventaActual = () => E.ventas.find((v) => v.id === E.ventaId);
+function ponerVenta(v) { const i = E.ventas.findIndex((x) => x.id === v.id); if (i >= 0) E.ventas[i] = v; else E.ventas.unshift(v); }
+
+async function cargar(fresco) {
+  const [v, l] = await Promise.all([api().ventas(fresco), api().lugares()]);
+  E.ventas = v.ventas || []; E.lugares = l.lugares || []; E.sinML = v.autorizado === false;
+}
+
+// ── Vistas ───────────────────────────────────────────────────────────────────
+function pintar() {
+  $("navVentas").classList.toggle("on", E.vista !== "lugares");
+  $("navLugares").classList.toggle("on", E.vista === "lugares");
+  const m = $("main");
+  if (E.vista === "venta" && ventaActual()) m.innerHTML = vistaVenta(ventaActual());
+  else if (E.vista === "lugares") { m.innerHTML = vistaLugares(); pintarMuestra(); }
+  else { E.vista = "ventas"; m.innerHTML = vistaVentas(); }
+  m.scrollTop = 0;
+}
+
+function vistaVentas() {
+  const pend = E.ventas.filter((v) => !v.cerrada), ok = E.ventas.filter((v) => v.cerrada);
+  const lista = (E.filtro === "pend" ? pend : ok).slice(0, 80);
+  const filas = lista.map((v) => {
+    const p = v.items[0] || {}, mas = v.items.length - 1;
+    const lug = v.cerrada ? `<span class="lugar ok">✓</span>` : p.lugar ? `<span class="lugar">${esc(p.lugar)}</span>` : `<span class="lugar no">SIN LUGAR</span>`;
+    return `<button class="venta" data-venta="${esc(v.id)}">${fotoHtml(p.img)}
+      <div class="t"><b>${esc(p.titulo)}${mas > 0 ? ` <span style="display:inline;color:var(--rojo2)">+${mas} más</span>` : ""}</b>
+      <span>Envío ${esc(v.envio || "—")} · ${hace(v.fecha)}</span></div>${lug}</button>`;
+  }).join("");
+  const nada = E.sinML ? "Mercado Libre no está conectado en Max. Hay que volver a autorizarlo."
+    : E.filtro === "pend" ? "No hay ventas para preparar. 🎉" : "Todavía no verificaste ninguna venta.";
+  return `
+    <button class="gran" data-accion="escanear">
+      <span class="ico"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 9v6M11 9v6M14 9v6M17 9v6"/></svg></span>
+      <span><b>ESCANEAR ETIQUETA</b><span>Apuntá al código de la etiqueta de envío de Mercado Libre</span></span>
+    </button>
+    <div class="numeros"><div><b>${pend.length}</b><span>Para preparar</span></div><div class="v"><b>${ok.length}</b><span>Verificadas</span></div></div>
+    <div class="seg"><button data-filtro="pend" class="${E.filtro === "pend" ? "on" : ""}">Para preparar</button><button data-filtro="ok" class="${E.filtro === "ok" ? "on" : ""}">Verificadas</button></div>
+    ${filas || `<div class="vacio">${nada}</div>`}`;
+}
+
+function vistaVenta(v) {
+  const hechos = v.items.filter((i) => i.verificado).length;
+  const pasos = v.items.map((i) => `<i class="${v.cerrada ? "fin" : i.verificado ? "on" : ""}"></i>`).join("");
+  const items = v.items.map((i, n) => `
+    <div class="item ${i.verificado ? "ok" : ""}">
+      <div class="arriba">${fotoHtml(i.img)}
+        <div style="min-width:0"><h3>${esc(i.titulo)}</h3>
+          <div class="dato">${i.variante ? `<b>${esc(i.variante)}</b><br>` : ""}${i.sku ? `SKU <b>${esc(i.sku)}</b>` : "Sin SKU cargado"}</div>
+          <span class="cant ${i.cantidad > 1 ? "varios" : ""}">${i.cantidad > 1 ? `LLEVAR ${i.cantidad} UNIDADES` : "1 UNIDAD"}</span>
+        </div>
+      </div>
+      <div class="donde">
+        <div><small>Está guardado en</small>${i.lugar ? `<strong>${esc(i.lugar)}</strong>` : `<strong class="no">Todavía sin lugar asignado</strong>`}</div>
+        ${i.lugar && !i.verificado ? `<button class="cambiar" data-asignar="${n}">Cambiar</button>` : ""}
+      </div>
+      <div class="abajo">${
+        i.verificado ? `<div class="btn verde chico">✓ Producto verificado</div>`
+        : i.lugar ? `<button class="btn" data-confirmar="${n}">Escanear el lugar para confirmar</button>`
+        : `<button class="btn gris" data-asignar="${n}">Asignarle un lugar</button>`}
+      </div>
+    </div>`).join("");
+  return `
+    <button class="volver" data-accion="volver"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5-7 7 7 7"/></svg>Ventas</button>
+    <h2 style="margin-top:6px">ENVÍO ${esc(v.envio || v.id)}</h2>
+    <div class="sub">${hace(v.fecha)} · ${v.items.length === 1 ? "1 producto" : v.items.length + " productos"} · ${hechos} de ${v.items.length} verificado${v.items.length === 1 ? "" : "s"}</div>
+    <div class="pasos">${pasos}</div>
+    ${v.cerrada ? `<div class="listo"><b>VENTA VERIFICADA</b><span>Todo coincide. Lista para embalar y despachar.</span></div>` : ""}
+    ${items}`;
+}
+
+function vistaLugares() {
+  const por = new Map();
+  for (const l of E.lugares) { if (!por.has(l.lugar)) por.set(l.lugar, []); por.get(l.lugar).push(l); }
+  const filas = [...por.keys()].sort().map((k) => `<div class="estante"><span class="lugar">${esc(k)}</span><ul>${por.get(k).map((p) => `<li>${esc(p.titulo || p.clave)}</li>`).join("")}</ul></div>`).join("");
+  return `
+    <h2 style="margin-top:6px">LUGARES DEL DEPÓSITO</h2>
+    <div class="sub">Cada estante lleva su etiqueta. El producto queda asociado a su lugar la primera vez que lo guardás.</div>
+    ${filas || `<div class="vacio">Todavía no hay productos con lugar asignado.</div>`}
+    <h2>ETIQUETAS PARA IMPRIMIR</h2>
+    <div class="sub">Elegí la estantería y cuántos lugares tiene. Se imprimen y se pegan una sola vez.</div>
+    <div class="rango">
+      <div><label>Estantería<input id="rLetra" class="campo" maxlength="2" value="A" autocapitalize="characters"></label></div>
+      <div><label>Desde<input id="rDesde" class="campo" inputmode="numeric" value="1"></label></div>
+      <div><label>Hasta<input id="rHasta" class="campo" inputmode="numeric" value="6"></label></div>
+    </div>
+    <button class="btn gris" data-accion="imprimir">Imprimir etiquetas</button>
+    <div id="muestra"></div>
+    ${E.demo ? `<button class="enlace" data-accion="reiniciar">Reiniciar la demo</button>` : `<button class="enlace" data-accion="salir">Salir</button>`}`;
+}
+
+function etiquetas() {
+  const letra = normLugar($("rLetra")?.value || "A").replace(/[^A-Z]/g, "") || "A";
+  const d = Math.max(1, parseInt($("rDesde")?.value) || 1), h = Math.min(d + 59, Math.max(d, parseInt($("rHasta")?.value) || d));
+  const out = [];
+  for (let n = d; n <= h; n++) out.push(`${letra}-${String(n).padStart(2, "0")}`);
+  return out;
+}
+function etiquetaHtml(lugar) {
+  let svg = "";
+  try { const q = qrcode(0, "M"); q.addData("UBI:" + lugar); q.make(); svg = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); } catch {}
+  return `<div class="etq">${svg}<b>${esc(lugar)}</b><small>LA CASA DEL CUBREASIENTO</small></div>`;
+}
+function pintarMuestra() { const m = $("muestra"); if (m) m.innerHTML = etiquetas().slice(0, 6).map(etiquetaHtml).join(""); }
+
+// ── Hoja y resultado ─────────────────────────────────────────────────────────
+function abrirHoja(html) { $("hoja").innerHTML = html; $("velo").classList.remove("oculto"); }
+function cerrarHoja() { $("velo").classList.add("oculto"); }
+$("velo").addEventListener("click", (e) => { if (e.target.id === "velo" || e.target.dataset.accion === "cerrarHoja") cerrarHoja(); });
+
+function mostrarResultado(r, item, n) {
+  const el = $("resultado");
+  const tilde = `<svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
+  const cruz = `<svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>`;
+  if (r.ok) {
+    vibrar(120);
+    el.className = "ok";
+    el.innerHTML = `<div class="circ">${tilde}</div><h1>${r.cerrada ? "VENTA VERIFICADA" : "LUGAR CORRECTO"}</h1>
+      <p><b>${esc(item.titulo)}</b></p><p>Está en <b>${esc(r.esperado)}</b>, donde tiene que estar.${item.cantidad > 1 ? ` Acordate: son <b>${item.cantidad} unidades</b>.` : ""}</p>
+      <p>${r.cerrada ? "Ya podés embalar y despachar." : "Falta verificar el otro producto de esta venta."}</p>
+      <button class="btn" data-fin="seguir">${r.cerrada ? "Siguiente venta" : "Seguir"}</button>`;
+  } else {
+    vibrar([180, 90, 180]);
+    el.className = "mal";
+    el.innerHTML = `<div class="circ">${cruz}</div><h1>LUGAR EQUIVOCADO</h1>
+      <p>No retires de acá. Este producto está guardado en otro lugar.</p>
+      <div class="par"><div><small>ESCANEASTE</small><b>${esc(r.leido || "?")}</b></div><div><small>TIENE QUE SER</small><b>${esc(r.esperado || "?")}</b></div></div>
+      <button class="btn" data-fin="reintentar" data-n="${n}">Volver a escanear</button><button class="enlace" data-fin="cerrar">Cancelar</button>`;
+  }
+  el.dataset.cerrada = r.cerrada ? "1" : "";
+}
+$("resultado").addEventListener("click", (e) => {
+  const b = e.target.closest("[data-fin]"); if (!b) return;
+  const el = $("resultado"); el.className = "oculto";
+  if (b.dataset.fin === "reintentar") return confirmarLugar(Number(b.dataset.n));
+  if (b.dataset.fin === "seguir" && el.dataset.cerrada) { E.vista = "ventas"; E.filtro = "pend"; }
+  pintar();
+});
+
+// ── Escáner ──────────────────────────────────────────────────────────────────
+let lector = null, alLeer = null, ocupado = false;
+async function abrirEscaner({ titulo, sub, pruebas = [], leer }) {
+  $("escTit").textContent = titulo; $("escSub").textContent = sub; $("manual").value = "";
+  alLeer = leer; ocupado = false;
+  const p = $("pruebas");
+  p.classList.toggle("oculto", !E.demo || !pruebas.length);
+  p.querySelector("div").innerHTML = pruebas.map(([t, c]) => `<button data-codigo="${esc(c)}">${esc(t)}</button>`).join("");
+  $("sinCam").classList.add("oculto"); $("visor").classList.remove("apagado");
+  $("escaner").classList.remove("oculto");
+  if (!window.Html5Qrcode) return sinCamara("No se pudo cargar el lector. Escribí el código abajo.");
+  try {
+    lector = new Html5Qrcode("cam", { verbose: false });
+    await lector.start({ facingMode: "environment" }, { fps: 12, qrbox: (w, h) => ({ width: Math.floor(w * 0.88), height: Math.min(Math.floor(h * 0.6), 220) }) }, (t) => leido(t), () => {});
+  } catch { lector = null; sinCamara("No pude abrir la cámara. Dale permiso al navegador, o escribí el código abajo."); }
+}
+function sinCamara(t) { const s = $("sinCam"); s.textContent = t; s.classList.remove("oculto"); $("visor").classList.add("apagado"); }
+async function cerrarEscaner() {
+  $("escaner").classList.add("oculto");
+  const l = lector; lector = null;
+  if (l) { try { await l.stop(); } catch {} try { l.clear(); } catch {} }
+}
+async function leido(texto) {
+  if (ocupado || !texto) return;
+  ocupado = true; vibrar(40);
+  const f = alLeer;
+  await cerrarEscaner();
+  try { await f?.(String(texto).trim()); } catch (e) { avisar(e.estado === 401 ? "El PIN ya no es válido." : "No pude consultar. Probá de nuevo."); }
+}
+$("escCerrar").onclick = cerrarEscaner;
+$("manualOk").onclick = () => leido($("manual").value);
+$("manual").addEventListener("keydown", (e) => { if (e.key === "Enter") leido($("manual").value); });
+$("pruebas").addEventListener("click", (e) => { const b = e.target.closest("[data-codigo]"); if (b) leido(b.dataset.codigo); });
+
+// Paso 1: la etiqueta de envío de Mercado Libre.
+function escanearEtiqueta() {
+  const pend = E.ventas.filter((v) => !v.cerrada).slice(0, 3);
+  abrirEscaner({
+    titulo: "ETIQUETA DE ENVÍO", sub: "Apuntá al código de barras o al QR de la etiqueta de Mercado Libre.",
+    pruebas: [...pend.map((v) => [`Envío ${v.envio.slice(-4)} · ${(v.items[0]?.titulo || "").slice(0, 18)}…`, v.envio]), ["Etiqueta desconocida", "99999999999"]],
+    leer: async (codigo) => {
+      const r = await api().escanear(codigo);
+      if (r.tipo === "venta") { ponerVenta(r.venta); E.ventaId = r.venta.id; E.vista = "venta"; return pintar(); }
+      if (r.tipo === "lugar") return abrirHoja(`<h2>LUGAR ${esc(r.lugar)}</h2><p>${r.productos.length ? "Acá está guardado:" : "Todavía no hay ningún producto asignado a este lugar."}</p>
+        ${r.productos.map((p) => `<div class="cod" style="font-family:inherit;font-size:13px;color:#fff">${esc(p.titulo || p.clave)}</div>`).join("")}<button class="btn gris" data-accion="cerrarHoja">Cerrar</button>`);
+      const que = r.tipo === "sin_ml" ? "Mercado Libre no está conectado en Max." : r.tipo === "no_encontrada" ? "No encontré ninguna venta con ese código." : "Ese código no es de una etiqueta de envío ni de un lugar.";
+      abrirHoja(`<h2>NO LA ENCONTRÉ</h2><p>${que}</p><p style="margin-bottom:6px">Lo que leyó la cámara:</p><div class="cod">${esc(codigo.slice(0, 300))}</div>
+        <button class="btn" data-accion="escanear">Escanear de nuevo</button><button class="btn gris" data-accion="cerrarHoja">Cerrar</button>`);
+    },
+  });
+}
+
+// Paso 2: la etiqueta del lugar. Si coincide, el producto queda verificado.
+function confirmarLugar(n) {
+  const v = ventaActual(), item = v?.items[n]; if (!item) return;
+  const otro = item.lugar === "B-07" ? "B-08" : "B-07";
+  abrirEscaner({
+    titulo: `ANDÁ AL LUGAR ${item.lugar}`, sub: "Escaneá la etiqueta del estante para confirmar que es el producto correcto.",
+    pruebas: [[`✓ Estante ${item.lugar}`, "UBI:" + item.lugar], [`✗ Estante ${otro} (equivocado)`, "UBI:" + otro]],
+    leer: async (codigo) => {
+      const r = await api().verificar(v.id, item.clave, codigo);
+      if (r.venta) ponerVenta(r.venta);
+      if (!r.ok && r.motivo !== "lugar_equivocado") { pintar(); return avisar("No pude verificar ese producto."); }
+      pintar(); mostrarResultado(r, item, n);
+    },
+  });
+}
+
+// Guardar dónde está un producto (una sola vez por producto).
+function asignarLugar(n) {
+  const v = ventaActual(), item = v?.items[n]; if (!item) return;
+  const usados = [...new Set(E.lugares.map((l) => l.lugar))].sort().slice(0, 8);
+  abrirHoja(`<h2>¿DÓNDE ESTÁ GUARDADO?</h2><p>${esc(item.titulo)}</p>
+    <input id="nuevoLugar" class="campo" autocapitalize="characters" autocomplete="off" placeholder="Ej: A-03" value="${esc(item.lugar)}">
+    ${usados.length ? `<div class="rapidos">${usados.map((l) => `<button data-rapido="${esc(l)}">${esc(l)}</button>`).join("")}</div>` : ""}
+    <button class="btn" data-guardar="${n}">Guardar lugar</button>
+    <button class="btn gris" data-leer="${n}">Escanear la etiqueta del estante</button>`);
+}
+async function guardarLugar(n, lugar) {
+  const v = ventaActual(), item = v?.items[n], l = normLugar(lugar);
+  if (!item || !l) return avisar("Escribí el lugar, por ejemplo A-03.");
+  try {
+    const r = await api().lugar(item.clave, l, item.titulo);
+    if (!r.ok) return avisar("No pude guardar el lugar.");
+    cerrarHoja(); await cargar(); pintar(); avisar(`Guardado en ${r.lugar}`);
+  } catch { avisar("No pude guardar el lugar."); }
+}
+
+// ── Toques ───────────────────────────────────────────────────────────────────
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const d = b.dataset;
+  if (d.venta) { E.ventaId = d.venta; E.vista = "venta"; return pintar(); }
+  if (d.filtro) { E.filtro = d.filtro; return pintar(); }
+  if (d.confirmar) return confirmarLugar(Number(d.confirmar));
+  if (d.asignar) return asignarLugar(Number(d.asignar));
+  if (d.rapido) { $("nuevoLugar").value = d.rapido; return; }
+  if (d.guardar) return guardarLugar(Number(d.guardar), $("nuevoLugar").value);
+  if (d.leer) { const n = Number(d.leer); cerrarHoja(); return abrirEscaner({ titulo: "ETIQUETA DEL ESTANTE", sub: "Escaneá la etiqueta del lugar donde lo estás guardando.", pruebas: [["Estante A-05", "UBI:A-05"], ["Estante C-02", "UBI:C-02"]], leer: (c) => guardarLugar(n, c) }); }
+  if (d.accion === "escanear") { cerrarHoja(); return escanearEtiqueta(); }
+  if (d.accion === "volver") { E.vista = "ventas"; return pintar(); }
+  if (d.accion === "imprimir") { $("imprimir").innerHTML = etiquetas().map(etiquetaHtml).join(""); return window.print(); }
+  if (d.accion === "reiniciar") { await demo.iniciar(true); await cargar(); E.vista = "ventas"; E.filtro = "pend"; pintar(); return avisar("Demo reiniciada"); }
+  if (d.accion === "salir") { localStorage.removeItem("dep_pin"); location.reload(); }
+});
+document.addEventListener("input", (e) => { if (["rLetra", "rDesde", "rHasta"].includes(e.target.id)) pintarMuestra(); });
+$("navEscanear").onclick = escanearEtiqueta;
+$("navVentas").onclick = async () => { E.vista = "ventas"; pintar(); try { await cargar(true); if (E.vista === "ventas") pintar(); } catch {} };
+$("navLugares").onclick = () => { E.vista = "lugares"; pintar(); };
+$("tag").onclick = () => { if (E.demo) { location.hash = ""; location.reload(); } };
+
+// ── Entrada ──────────────────────────────────────────────────────────────────
+async function entrar(modoDemo) {
+  E.demo = modoDemo;
+  $("errorPin").textContent = "";
+  try {
+    if (modoDemo) await demo.iniciar(false);
+    await cargar();
+  } catch (e) {
+    E.demo = false;
+    $("errorPin").textContent = e.estado === 401 ? "PIN incorrecto." : e.estado === 503 && e.message === "sin_configurar" ? "Las ventas reales todavía no están activadas. Probá la demo." : "No pude conectar. Probá de nuevo.";
+    return false;
+  }
+  if (!modoDemo) localStorage.setItem("dep_pin", E.pin);
+  $("entrada").classList.add("oculto"); $("dentro").classList.remove("oculto");
+  const t = $("tag"); t.textContent = modoDemo ? "DEMO · SALIR" : "DEPÓSITO"; t.classList.toggle("demo", modoDemo);
+  pintar();
+  return true;
+}
+$("entrar").onclick = () => { E.pin = $("pin").value.trim(); if (!E.pin) { $("errorPin").textContent = "Escribí el PIN."; return; } entrar(false); };
+$("pin").addEventListener("keydown", (e) => { if (e.key === "Enter") $("entrar").click(); });
+$("verDemo").onclick = () => { location.hash = "demo"; entrar(true); };
+(async () => {
+  if (location.hash === "#demo") return entrar(true);
+  const guardado = localStorage.getItem("dep_pin");
+  if (guardado) { E.pin = guardado; if (!(await entrar(false))) localStorage.removeItem("dep_pin"); }
+})();
+</script>
+</body>
+</html>
