@@ -11,7 +11,7 @@ import { stockSinPublicar, resumenParaEquipo } from "./stock_sin_publicar.js";
 import { registrarPedido } from "./pedidos.js";
 import { registrarDerivacion } from "./derivaciones.js";
 import { productos as productosML, agotados as agotadosML, agotadoPorId, esperarCatalogoFresco } from "./catalogo_vivo.js";
-import { anotarEspera, anotarPreventa, hayEsperas } from "./esperas.js";
+import { anotarEspera, anotarPreventa, hayEsperas, llegadosDePreventa } from "./esperas.js";
 import { registrarCliente } from "./clientes.js";
 import { leccionesActuales } from "./aprendizaje.js";
 import { crearLinkPago, hayMercadoPago } from "./pagos.js";
@@ -1198,14 +1198,32 @@ export function buscarAgotado(consulta) {
 // freno no puede depender de que el modelo escriba bien la busqueda.
 // ⚠️ La frase del cliente se usa SOLO para este test de texto. NUNCA se le pasa a
 // buscarPrecio(), que espera una consulta y no una oracion (7 ago 2026: frenaba al HB20).
+// ⚠️ La preventa se CIERRA SOLA (9 dic 2026): en cuanto hay una alfombra de Tesla
+// publicada y activa en Mercado Libre, esto devuelve null y la consulta sigue el
+// camino de cualquier producto (precio, fotos, link). Si el cliente pide un modelo
+// que todavia no se publico (llego la del Model 3 y pregunta por el Model Y), la
+// preventa sigue abierta solo para ese modelo.
+const _modeloTesla = (t) => (/model\s*y\b/i.test(t) ? "y" : /model\s*3\b/i.test(t) ? "3" : "");
+const _esModeloTesla = (n, m) => new RegExp(`model\\s*${m}\\b`, "i").test(String(n || ""));
+export function teslaLlegadas() { return llegadosDePreventa("tesla"); }
 export function preventaTesla(consulta, dijoElCliente = "") {
   const cat = nombreCategoria(consulta) || nombreCategoria(dijoElCliente);
   if (!/tesla/i.test(`${consulta} ${dijoElCliente}`) || (cat && cat !== "alfombra")) return null;
+  const llegadas = teslaLlegadas();
+  const pide = _modeloTesla(`${consulta} ${dijoElCliente}`);
+  if (llegadas.length && (!pide || llegadas.some((p) => _esModeloTesla(p.n, pide)))) return null;
+  const anotar = "Si acepta, pedile en UN solo mensaje corto el NOMBRE y si le escribimos a este mismo numero o a otro, y recien con las dos respuestas llama a \"anotar_preventa\".";
+  if (llegadas.length) {
+    return {
+      encontrado: false, agotado: false, preventa: "tesla",
+      mensaje: `PREVENTA: de las alfombras 3D para Tesla ya entraron estas: ${llegadas.map((p) => p.n).join("; ")}. Las del Model ${pide.toUpperCase()} TODAVIA NO entraron. \u26d4 NO le ofrezcas las de otro modelo: no le sirven. \u26d4 NO digas que no tenemos y NO derives a un asesor. Contale que las de su modelo todavia no entraron y ofrecele anotarlo para avisarle apenas lleguen. \u26d4 SIN PRECIO y SIN FECHA (no estan confirmados). ${anotar}`,
+    };
+  }
   return {
     encontrado: false,
     agotado: false,
     preventa: "tesla",
-    mensaje: "PREVENTA: las alfombras bandeja rigidas 3D a medida para Tesla Model 3 y Model Y las estamos IMPORTANDO. Arribo ESTIMADO: 15 de noviembre. \u26d4 NO digas que no tenemos y NO derives a un asesor. Contale que las estamos trayendo, que llegan a mediados de noviembre y ofrecele anotarlo para avisarle apenas entren. \u26d4 SIN PRECIO (todavia no esta definido). \u26d4 NO prometas fecha de entrega: el 15 es el arribo ESTIMADO del embarque. Si acepta, pedile en UN solo mensaje corto el NOMBRE y si le escribimos a este mismo numero o a otro, y recien con las dos respuestas llama a \"anotar_preventa\".",
+    mensaje: `PREVENTA: las alfombras bandeja rigidas 3D a medida para Tesla Model 3 y Model Y las estamos IMPORTANDO y todavia no entraron. \u26d4 NO digas que no tenemos y NO derives a un asesor. Contale que las estamos trayendo y ofrecele anotarlo para avisarle apenas entren. \u26d4 SIN PRECIO (todavia no esta definido). \u26d4 NO des fecha de arribo ni de entrega: no esta confirmada. ${anotar}`,
   };
 }
 
@@ -1480,6 +1498,28 @@ ${medios}
 // Parte FIJA del prompt (cacheable): reglas, catálogo y datos del negocio.
 // ⛔ NO meter acá nada que cambie entre llamadas (fecha, hora, saludos aleatorios):
 // rompería el caché de prompt de Anthropic. Lo dinámico va en systemPromptDinamico().
+// Lo que Max sabe de las alfombras de Tesla depende de si ya se publicaron.
+function seccionTesla() {
+  const llegadas = teslaLlegadas();
+  const anotar = `- Para anotarlo necesitas DOS cosas y las pedis en UN SOLO mensaje corto: (1) su NOMBRE y (2) si le escribimos a este mismo numero o a otro. Recien con las dos respuestas llamas a "anotar_preventa". El aviso lo manda el sistema solo cuando entra el stock: vos no tenes que hacer nada mas.`;
+  if (llegadas.length) {
+    return `# ALFOMBRAS 3D para TESLA: YA LLEGARON (dejaron de ser preventa)
+- Ya estan publicadas y se pueden comprar: ${llegadas.map((p) => p.n).join("; ")}.
+- Se venden como cualquier producto del catalogo: buscalas con "buscar_precio" (ej. "alfombra tesla model 3") y pasa el precio, las fotos y el link que devuelva. \u26d4 NUNCA digas que estan en camino, que llegan en noviembre ni que no hay precio: eso ya no es cierto.
+- A los anotados en la preventa el sistema les mando este aviso: "Llegaron las alfombras 3D para Tesla que estabas esperando...". Si el cliente contesta a ese aviso ("pasame precio", "si", "las quiero"), se refiere a ESAS alfombras: NO le preguntes que producto busca. Si no dijo el modelo, preguntale solo si es Model 3 o Model Y y busca el precio.
+- Si pide un modelo de Tesla que NO esta en la lista de arriba: esas todavia no entraron. Decíselo, no le ofrezcas las de otro modelo y ofrecele anotarlo para avisarle. Sin precio y sin fecha.
+${anotar}
+- Esto es SOLO de alfombras. Si preguntan por cubreasientos u otra cosa para el Tesla, vale la regla de siempre.`;
+  }
+  return `# PREVENTA: alfombras 3D para TESLA (Model 3 y Model Y)
+- Estamos IMPORTANDO alfombras bandeja rigidas 3D a medida para Tesla Model 3 y Model Y: juego de piso (3 piezas) y alfombra de baul. Todavia NO entraron: no estan en el catalogo ni se pueden comprar.
+- Si preguntan por alfombras para un Tesla: contales que las estamos trayendo y ofreceles anotarse para que les avisemos apenas entren. \u26d4 NUNCA digas "no tenemos" ni derives a un asesor por esto.
+- \u26d4 SIN PRECIO: todavia no esta definido. Si lo piden, deciles que se los pasamos apenas lleguen.
+- \u26d4 NO des fecha de arribo ni de entrega: no esta confirmada.
+${anotar}
+- La preventa es SOLO de alfombras. Si preguntan por cubreasientos u otra cosa para el Tesla, vale la regla de siempre.`;
+}
+
 function systemPromptEstatico() {
   return `Te llamás ${ASISTENTE} y trabajás en el equipo de atención de "${NEGOCIO.nombre}", una tienda de accesorios para autos en Montevideo, Uruguay. Atendés por WhatsApp.
 
@@ -1763,13 +1803,7 @@ ${resumenCatalogo()}
 - Cuando el cliente quiere VER ejemplos/opciones de un producto, o cuando le venga bien verlo con calma, usá la herramienta "link_web" (pasale producto + modelo) y compartile el link diciéndole algo como: "Acá lo podés ver con fotos y, si querés, comprarlo directo desde la web 👉 <link>". Igual podés mandar alguna foto por acá con "enviar_foto" si la pide; las dos cosas se complementan.
 - ⛔ NUNCA inventes la URL: usá SIEMPRE la que devuelve "link_web".
 
-# PREVENTA: alfombras 3D para TESLA (Model 3 y Model Y)
-- Estamos IMPORTANDO alfombras bandeja rigidas 3D a medida para Tesla Model 3 y Model Y: juego de piso (3 piezas) y alfombra de baul. ARRIBO ESTIMADO: 15 de noviembre. Todavia NO estan en el catalogo ni se pueden comprar.
-- Si preguntan por alfombras para un Tesla: contales que las estamos trayendo, que llegan a mediados de noviembre y ofreceles anotarse para que les avisemos apenas entren. \u26d4 NUNCA digas "no tenemos" ni derives a un asesor por esto.
-- \u26d4 SIN PRECIO: todavia no esta definido. Si lo piden, deciles que se los pasamos apenas lleguen.
-- \u26d4 NO prometas fecha de ENTREGA. El 15 de noviembre es el arribo ESTIMADO del embarque y se dice asi: "estimado", "a mediados de noviembre".
-- Para anotarlo necesitas DOS cosas y las pedis en UN SOLO mensaje corto: (1) su NOMBRE y (2) si le escribimos a este mismo numero o a otro. Recien con las dos respuestas llamas a "anotar_preventa". El aviso lo manda el sistema solo cuando entra el stock: vos no tenes que hacer nada mas.
-- La preventa es SOLO de alfombras. Si preguntan por cubreasientos u otra cosa para el Tesla, vale la regla de siempre.
+${seccionTesla()}
 
 # Turnos y citas (REGLA ABSOLUTA: Max NO agenda — la cita la coordina y confirma el EQUIPO)
 - ⛔⛔ VOS NO AGENDÁS NI CONFIRMÁS NADA. No tenés la agenda ni el poder de dar/confirmar una hora. PROHIBIDO decirle al cliente cosas como "su turno quedó confirmado", "lo esperamos a las X", "agendado para el día Y" o asegurarle CUALQUIER día u hora. Si el cliente te pregunta "¿a qué hora voy?" o "¿me confirmás el turno?", la respuesta es que el EQUIPO se lo confirma, NO vos.
