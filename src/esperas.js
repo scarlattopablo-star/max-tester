@@ -16,6 +16,7 @@ import "./env.js";
 import { neon } from "@neondatabase/serverless";
 import { aWaId, enviarPlantillaMeta, enviarTextoMeta, metaConfigurado } from "./meta_api.js";
 import { estaDisponible, productos } from "./catalogo_vivo.js";
+import { agregar } from "./memoria.js";
 
 // Cuánto vive una espera. Pasado ese plazo se vence sola y NO se avisa: si el
 // producto tarda medio año en volver, el cliente ya compró en otro lado y el
@@ -54,6 +55,15 @@ export const PREVENTAS = {
     patron: (n) => /tesla/i.test(n) && /alfombra/i.test(n),
   },
 };
+
+// Lo que YA entro de una preventa: las publicaciones ACTIVAS que la cumplen. Max lo
+// consulta para dejar de decir "estan en camino" en cuanto el producto se publica
+// (9 dic 2026: avisaba "llegaron las alfombras de Tesla" y al cliente que contestaba
+// le seguia diciendo que llegaban a mediados de noviembre y que no habia precio).
+export function llegadosDePreventa(clave) {
+  const pv = PREVENTAS[clave];
+  return pv ? productos().filter((p) => pv.patron(String(p.n || ""))) : [];
+}
 
 const PREF = "PREVENTA:";
 export const esPreventa = (id) => String(id || "").startsWith(PREF);
@@ -221,6 +231,12 @@ function textoAviso(nombre, titulo) {
   return `${hola} Volvió a estar disponible ${titulo} en La Casa del Cubreasiento. Nos habías pedido que te avisáramos cuando llegara. ¿Seguís interesado/a? Escribinos y te paso precio y detalles.`;
 }
 
+// El aviso queda en el historial del chat: sin esto, cuando el cliente contesta
+// "pasame precio" Max no sabe de que le estan hablando y pregunta que producto busca.
+function recordarAviso(telefono, texto) {
+  try { agregar(aWaId(telefono), "assistant", texto); } catch (e) { console.error("⚠ no pude guardar el aviso en el historial:", e.message); }
+}
+
 // Manda el aviso a UN cliente. Primero por plantilla (única forma segura fuera de las
 // 24 h); si falla, texto libre como último intento. Devuelve true solo si salió.
 async function avisarA(telefono, nombre, titulo, preventa = false) {
@@ -231,6 +247,7 @@ async function avisarA(telefono, nombre, titulo, preventa = false) {
       await enviarPlantillaMeta(telefono, plantilla, "es", [
         { type: "body", parameters: [{ type: "text", text: nombre || "cliente" }, { type: "text", text: titulo }] },
       ]);
+      recordarAviso(telefono, cuerpo(nombre, titulo));
       return true;
     } catch (e) {
       console.log(`⚠ aviso de stock por plantilla "${plantilla}" falló (${e.message}) — pruebo texto libre`);
@@ -238,6 +255,7 @@ async function avisarA(telefono, nombre, titulo, preventa = false) {
   }
   try {
     await enviarTextoMeta(telefono, cuerpo(nombre, titulo));
+    recordarAviso(telefono, cuerpo(nombre, titulo));
     return true;
   } catch (e) {
     // Fuera de la ventana de 24 h Meta lo rechaza con code 131047: es lo esperable
