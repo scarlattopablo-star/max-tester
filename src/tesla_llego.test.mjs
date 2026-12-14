@@ -30,3 +30,20 @@ test("llegó el Model 3 pero piden Model Y: sigue en preventa, sin ofrecer la de
   assert.equal(r?.preventa, "tesla");
   assert.match(r.mensaje, /Model Y TODAVIA NO/);
 });
+
+test("Model 3 y Model Y no se mezclan y salen todas las opciones del modelo pedido", async () => {
+  const { soloSuTesla } = await import("./cerebro.js");
+  const todas = [
+    { n: "Alfombra Bandeja Tesla Model 3 + Baul Bandeja Negro" }, { n: "Alfombra Bandeja 5d Premium Tesla Model Y Negro" },
+    { n: "Alfombra  Bandeja 5d Premium Tesla Model 3 Negro" }, { n: "Alfombra Bandeja Antiderrame  Tesla Model Y 2026 Negro" },
+    { n: "Alfombra Bandeja Antiderrame Tesla Model 3 2026 Negro" }, { n: "Alfombra Bandeja Tesla Model Y + Alfombra Baul Negro" },
+  ];
+  const y = soloSuTesla("alfombra tesla model y", todas);
+  assert.equal(y.length, 3);
+  assert.ok(y.every((x) => /model y/i.test(x.n)));
+  const tres = soloSuTesla("alfombras para tesla modelo 3", todas);
+  assert.equal(tres.length, 3);
+  assert.ok(tres.every((x) => /model 3/i.test(x.n)));
+  assert.equal(soloSuTesla("alfombras tesla", todas).length, 6);            // sin modelo: no se recorta
+  assert.equal(soloSuTesla("tengo un tesla y quiero alfombras", todas).length, 6); // "y" conjunción
+});
