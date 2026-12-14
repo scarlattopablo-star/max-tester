@@ -39,6 +39,20 @@ test("si un grupo no se completa ni reintentando, falla entero (no devuelve un c
     if (grupo.includes("MLU1020")) return json(429, { message: "too many requests" });
     return json(200, grupo.map(item));
   }, async () => {
+    // (el camino "de a una" tampoco responde: /items/ID devuelve [] en este simulacro)
     await assert.rejects(() => detallesDe("tk", ids), /incompleto/);
+  });
+});
+
+test("si ML da de baja el multiget (403 deprecated), se piden las publicaciones de a una", async () => {
+  await conFetch(async (url) => {
+    const u = String(url);
+    if (u.includes("/items?ids=")) return json(403, { message: "Resource deprecated - client no longer allowed to consume this resource" });
+    const m = u.match(/\/items\/(MLU\d+)\?/);
+    if (m) return json(200, item(m[1]).body);
+    return json(200, []);
+  }, async () => {
+    const { activos } = await detallesDe("tk", ids);
+    assert.equal(activos.length, 45);
   });
 });
