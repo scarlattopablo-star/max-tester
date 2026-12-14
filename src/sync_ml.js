@@ -14,6 +14,7 @@
 import "./env.js";
 import { actualizarCatalogo, infoCatalogo, iniciarEsperaSync, marcarCatalogoFresco } from "./catalogo_vivo.js";
 import { SELLER_ML_ID, DEMORAS_MANUALES } from "./config.js";
+import { tokenUsuario } from "./ml_user.js";
 
 const API = "https://api.mercadolibre.com";
 const SITE = "MLU"; // Uruguay
@@ -246,22 +247,64 @@ export async function detallesDe(tk, ids) {
   // publicaciones, y Max decía "todavía no llegaron" de alfombras que se estaban
   // vendiendo (las de Tesla). Si ni reintentando se completa, el sync FALLA entero
   // y se sigue con el catálogo anterior: mejor media hora viejo que incompleto.
-  const pedirGrupo = async (grupo) => {
-    const url = `${API}/items?ids=${grupo.join(",")}&attributes=${ATTRS}`;
+  // Tres caminos, en orden, porque Mercado Libre le fue cerrando recursos al token
+  // de la APLICACIÓN (14 dic 2026: "403 Resource deprecated - client no longer
+  // allowed to consume this resource" en el multiget):
+  //   1) multiget con el token de la aplicación (el de siempre)
+  //   2) multiget con el token del VENDEDOR (la cuenta conectada en /api/ml/conectar)
+  //   3) cada publicación por separado (/items/ID), con el token que funcione
+  const tkUsuario = await tokenUsuario().catch(() => null);
+  const tokens = [tk, tkUsuario].filter(Boolean);
+  let camino = 0; // el que funcionó la última vez: se arranca por ahí
+  const pedir = async (url, t) => {
     let ultimo = "";
-    for (let intento = 0; intento < 5; intento++) {
+    for (let intento = 0; intento < 4; intento++) {
       if (intento) await new Promise((r) => setTimeout(r, _esperaReintento * 2 ** (intento - 1)));
       try {
-        const res = await fetch(url, { headers: { Authorization: `Bearer ${tk}` } });
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${t}` } });
         const body = await res.json().catch(() => null);
-        // Un grupo "bueno" con publicaciones adentro en 429/5xx también es incompleto.
-        if (res.ok && Array.isArray(body) && !body.some((w) => w && w.code >= 429)) return body;
+        if (res.ok && body) return { body };
         ultimo = `${res.status} ${body?.message || body?.error || ""}`.trim();
+        if (res.status !== 429 && res.status < 500) break; // 401/403/404: reintentar no lo arregla
       } catch (e) {
         ultimo = String(e.message || e);
       }
     }
-    throw new Error(`detalle de publicaciones incompleto (${ultimo})`);
+    return { error: ultimo };
+  };
+  const multiget = async (grupo, t) => {
+    const r = await pedir(`${API}/items?ids=${grupo.join(",")}&attributes=${ATTRS}`, t);
+    if (r.error) return r;
+    // Un grupo "bueno" con publicaciones adentro en 403/429/5xx también es incompleto.
+    const malas = Array.isArray(r.body) ? r.body.filter((w) => w && (w.code === 403 || w.code >= 429)) : null;
+    if (!malas) return { error: "respuesta rota" };
+    if (malas.length) return { error: `${malas[0].code} dentro del grupo` };
+    return r;
+  };
+  const deAUna = async (grupo, t) => {
+    const out = [];
+    let fallas = 0, ultimo = "";
+    for (let k = 0; k < grupo.length; k += 5) {
+      const res = await Promise.all(grupo.slice(k, k + 5).map((id) => pedir(`${API}/items/${id}?attributes=${ATTRS}`, t)));
+      for (const r of res) {
+        if (r.error || !r.body?.id) { fallas++; ultimo = r.error || "sin datos"; } else out.push({ code: 200, body: r.body });
+      }
+    }
+    // Alguna suelta puede faltar (publicación borrada); un grupo casi entero caído, no.
+    if (fallas > Math.max(1, grupo.length * 0.1)) return { error: ultimo };
+    return { body: out };
+  };
+  const caminos = [];
+  for (const t of tokens) caminos.push((g) => multiget(g, t));
+  for (const t of [...tokens].reverse()) caminos.push((g) => deAUna(g, t));
+  const pedirGrupo = async (grupo) => {
+    const errores = [];
+    for (let c = camino; c < caminos.length; c++) {
+      const r = await caminos[c](grupo);
+      if (!r.error) { camino = c; return r.body; }
+      errores.push(r.error);
+    }
+    throw new Error(`detalle de publicaciones incompleto (${errores.join(" | ")})`);
   };
   for (let i = 0; i < ids.length; i += 20) {
     const grupo = ids.slice(i, i + 20);
