@@ -840,9 +840,26 @@ export function identificaModelo(consulta) {
 // otro auto (Pro, Plus…) siguen en VARIANTES y no se aflojan.
 export function buscarPrecio(consulta, lista = null) {
   const r = _buscarPrecio(consulta, lista);
-  if (r.length) return r;
+  if (r.length) return soloSuTesla(consulta, r);
   const sinMax = String(consulta || "").replace(/\bmax\b/gi, " ").replace(/\s+/g, " ").trim();
-  return sinMax && sinMax !== String(consulta || "").trim() ? _buscarPrecio(sinMax, lista) : r;
+  return sinMax && sinMax !== String(consulta || "").trim() ? soloSuTesla(consulta, _buscarPrecio(sinMax, lista)) : r;
+}
+
+// Tesla Model 3 y Model Y son DOS autos distintos (Rodrigo, 14 dic 2026). La "Y"
+// suelta se pierde en la búsqueda (para el buscador es la conjunción "y"), así que
+// "alfombra tesla model y" devolvía también las de Model 3. Acá se separan: si el
+// cliente nombró el modelo, salen TODAS las opciones de ese modelo y ninguna del otro.
+const RE_MODEL_Y = /\bmodel[o]?\s*y\b/i;
+const RE_MODEL_3 = /\bmodel[o]?\s*3\b/i;
+export function soloSuTesla(consulta, resultados) {
+  const q = String(consulta || "");
+  if (!/tesla/i.test(q) && !RE_MODEL_Y.test(q) && !RE_MODEL_3.test(q)) return resultados;
+  const quiereY = RE_MODEL_Y.test(q), quiere3 = RE_MODEL_3.test(q);
+  if (quiereY === quiere3) return resultados; // no dijo modelo, o nombró los dos
+  const re = quiereY ? RE_MODEL_Y : RE_MODEL_3;
+  const esTesla = (x) => /tesla/i.test(String(x.nombre || x.n || ""));
+  if (!resultados.some(esTesla)) return resultados;
+  return resultados.filter((x) => !esTesla(x) || re.test(String(x.nombre || x.n || "")));
 }
 
 function _buscarPrecio(consulta, lista = null) {
@@ -1505,7 +1522,9 @@ function seccionTesla() {
   if (llegadas.length) {
     return `# ALFOMBRAS 3D para TESLA: YA LLEGARON (dejaron de ser preventa)
 - Ya estan publicadas y se pueden comprar: ${llegadas.map((p) => p.n).join("; ")}.
-- Se venden como cualquier producto del catalogo: buscalas con "buscar_precio" (ej. "alfombra tesla model 3") y pasa el precio, las fotos y el link que devuelva. \u26d4 NUNCA digas que estan en camino, que llegan en noviembre ni que no hay precio: eso ya no es cierto.
+- Model 3 y Model Y son DOS AUTOS DISTINTOS: cada uno tiene sus propias alfombras y no sirven las de uno para el otro. Si el cliente no dijo cual tiene, preguntaselo antes de cotizar.
+- Para cada modelo hay VARIAS opciones publicadas (antiderrame, 5D Premium, juego + baul). Cuando cotices, mostra TODAS las que devuelva la busqueda para SU modelo, cada una con su precio: \u26d4 no elijas una sola ni te saltees ninguna.
+- Se venden como cualquier producto del catalogo: buscalas con "buscar_precio" (ej. "alfombra tesla model 3" o "alfombra tesla model y") y pasa el precio, las fotos y el link que devuelva. \u26d4 NUNCA digas que estan en camino, que llegan en noviembre ni que no hay precio: eso ya no es cierto.
 - A los anotados en la preventa el sistema les mando este aviso: "Llegaron las alfombras 3D para Tesla que estabas esperando...". Si el cliente contesta a ese aviso ("pasame precio", "si", "las quiero"), se refiere a ESAS alfombras: NO le preguntes que producto busca. Si no dijo el modelo, preguntale solo si es Model 3 o Model Y y busca el precio.
 - Si pide un modelo de Tesla que NO esta en la lista de arriba: esas todavia no entraron. Decíselo, no le ofrezcas las de otro modelo y ofrecele anotarlo para avisarle. Sin precio y sin fecha.
 ${anotar}
