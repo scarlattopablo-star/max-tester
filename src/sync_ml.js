@@ -234,16 +234,39 @@ async function idsPorEstado(tk, estado = "active") {
 //   agotados → existen pero no se pueden comprar (pausadas, o activas en cero).
 // Antes las caídas se tiraban a la basura, y por eso Max no podía distinguir
 // "se agotó" de "no trabajamos ese modelo".
-async function detallesDe(tk, ids) {
+let _esperaReintento = 1500; // ms antes del primer reintento (se duplica en cada uno)
+export function _ajustarReintento(ms) { _esperaReintento = ms; }
+export async function detallesDe(tk, ids) {
   const vendibles = [];
   const caidos = [];
   const ATTRS = "id,title,price,original_price,currency_id,thumbnail,pictures,available_quantity,status,permalink,variations,sale_terms";
+  // Cada grupo se REINTENTA si Mercado Libre lo rechaza (429 por exceso de pedidos,
+  // 5xx, respuesta rota). Antes un grupo fallido se salteaba en silencio y el
+  // catálogo quedaba recortado: el 14 dic 2026 bajó de ~265 a 80 y después a 40
+  // publicaciones, y Max decía "todavía no llegaron" de alfombras que se estaban
+  // vendiendo (las de Tesla). Si ni reintentando se completa, el sync FALLA entero
+  // y se sigue con el catálogo anterior: mejor media hora viejo que incompleto.
+  const pedirGrupo = async (grupo) => {
+    const url = `${API}/items?ids=${grupo.join(",")}&attributes=${ATTRS}`;
+    let ultimo = "";
+    for (let intento = 0; intento < 5; intento++) {
+      if (intento) await new Promise((r) => setTimeout(r, _esperaReintento * 2 ** (intento - 1)));
+      try {
+        const res = await fetch(url, { headers: { Authorization: `Bearer ${tk}` } });
+        const body = await res.json().catch(() => null);
+        // Un grupo "bueno" con publicaciones adentro en 429/5xx también es incompleto.
+        if (res.ok && Array.isArray(body) && !body.some((w) => w && w.code >= 429)) return body;
+        ultimo = `${res.status} ${body?.message || body?.error || ""}`.trim();
+      } catch (e) {
+        ultimo = String(e.message || e);
+      }
+    }
+    throw new Error(`detalle de publicaciones incompleto (${ultimo})`);
+  };
   for (let i = 0; i < ids.length; i += 20) {
     const grupo = ids.slice(i, i + 20);
-    const url = `${API}/items?ids=${grupo.join(",")}&attributes=${ATTRS}`;
-    const res = await fetch(url, { headers: { Authorization: `Bearer ${tk}` } });
-    const body = await res.json().catch(() => []);
-    if (!Array.isArray(body)) continue;
+    if (i) await new Promise((r) => setTimeout(r, Math.min(150, _esperaReintento))); // sin ráfagas: ML corta por exceso
+    const body = await pedirGrupo(grupo);
     for (const wrap of body) {
       const it = wrap?.body;
       if (!it || (wrap.code && wrap.code !== 200)) continue;
@@ -297,6 +320,7 @@ async function viaSitesSearch(tk) {
   return items;
 }
 
+let _achiqueVisto = null;
 // Descarga las publicaciones activas del vendedor y reemplaza el catálogo.
 export async function sincronizar() {
   if (!haySyncML()) {
@@ -340,6 +364,17 @@ export async function sincronizar() {
       _ultima = { ok: false, motivo: `solo ${items.length} items (via ${via}); no piso el catálogo`, cuando: ahora(), cantidad: items.length };
       return _ultima;
     }
+    // Segundo cinturón: un catálogo que de un sync al otro pierde más de un tercio de
+    // las publicaciones es casi seguro una respuesta recortada de ML, no la realidad.
+    // No se pisa; si de verdad se pausaron tantas, entra en el segundo sync seguido.
+    const antes = infoCatalogo().cantidad || 0;
+    if (antes >= 60 && items.length < antes * 0.65 && _achiqueVisto !== items.length) {
+      _achiqueVisto = items.length;
+      console.error(`⚠ Sync ML: vinieron ${items.length} publicaciones y había ${antes}; no piso el catálogo (se confirma en el próximo sync).`);
+      _ultima = { ok: false, motivo: `vinieron ${items.length} y había ${antes}; no piso el catálogo`, cuando: ahora(), cantidad: items.length };
+      return _ultima;
+    }
+    _achiqueVisto = null;
     actualizarCatalogo(items, "api-ml", caidos);
     // Cuántas publicaciones son A PEDIDO. Se loguea y sale en /api/estado: es la
     // forma de comprobar que Mercado Libre está mandando el plazo de verdad (si
