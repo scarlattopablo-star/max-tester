@@ -384,6 +384,17 @@ export function marcarPreguntaPrecargada(texto) {
   const t = String(texto || "");
   return _RE_PREGUNTA_PRECARGADA.test(sinNotasDelSistema(t)) ? `${t} ${NOTA_PREGUNTA_PRECARGADA}` : t;
 }
+// "ORA5" PEGADO (21 dic 2026): a "Alfombra ora5" Max contestó "¿Es para un Chery Ora 5?"
+// y, ya con la pista en el prompt, igual pedía confirmar "¿es para una GWM Ora 5?". El
+// modelo no lo reconoce como auto. Si el cliente lo nombra, se le avisa en una nota (que
+// no queda en el historial ni la ve el cliente): es el GWM Ora, que busque sin preguntar.
+const _RE_ORA = /\bora\s*-?\s*0?([35])\b/i;
+export function marcarOra(texto) {
+  const t = String(texto || "");
+  const m = sinNotasDelSistema(t).match(_RE_ORA);
+  if (!m) return t;
+  return `${t} [Contexto interno — "${m[0]}" es un AUTO: el GWM Ora ${m[1]} (eléctrico). El cliente YA te dijo marca y modelo: NO le preguntes ni le pidas confirmar qué auto es. Buscá directo con la herramienta usando "ora ${m[1]}" y contestale con lo que encuentres.]`;
+}
 // ¿Es una ALFOMBRA que está entrando? (pedido de Pablo, 5 oct 2026 — ver
 // AVISO_ALFOMBRA_ENTRANDO en config.js). Se mira el NOMBRE del producto.
 // Vale SOLO para las AGOTADAS (sin stock en ML). Corrección de Rodrigo del mismo
@@ -4003,6 +4014,7 @@ async function responderAnthropic(textoUsuario, historialPrevio = [], imagenes =
 // imagenes: array de URLs o data-URIs (base64) que el cliente mandó. El modelo las "ve".
 export async function responder(textoUsuario, historialPrevio = [], imagenes = [], ctx = {}) {
   textoUsuario = marcarPreguntaPrecargada(textoUsuario);
+  textoUsuario = marcarOra(textoUsuario);
   // El aviso de COLOCACIÓN necesita saber QUÉ línea se está comprando, y el modelo
   // no siempre la repite al llamar la herramienta (típico: confirmar_transferencia
   // sin "detalle"). Por eso le damos a las herramientas el texto de la charla.

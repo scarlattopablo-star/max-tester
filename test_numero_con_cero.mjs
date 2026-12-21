@@ -6,7 +6,7 @@
 //
 // Corre con: node test_numero_con_cero.mjs   (sin red y sin IA: solo la búsqueda)
 process.env.CATALOGO_SIN_DISCO = "1";
-import { buscarPrecio, piezaAlfombra, filtrarJuegoAlfombras, AVISO_ALFOMBRA_SOLO_SET, notaPiezasMostradas } from "./src/cerebro.js";
+import { buscarPrecio, piezaAlfombra, filtrarJuegoAlfombras, AVISO_ALFOMBRA_SOLO_SET, notaPiezasMostradas, marcarOra, sinNotasDelSistema } from "./src/cerebro.js";
 
 let ok = 0, mal = 0;
 function caso(nombre, pasa, detalle = "") {
@@ -89,6 +89,14 @@ for (const [titulo, pieza] of [
   const otro = "Sí, la de piso sola la tenemos.";
   caso("otro auto (solo piso) no recibe el texto del set", f(otro, "Alfombra Tiggo 2 Bandeja Antiderame 3d Negro") === otro);
 }
+
+// CUARTA PARTE: "ora5" pegado. El modelo no lo reconocía como auto y pedía confirmar.
+for (const q of ["Alfombra ora5", "alfombra ORA 5", "tenes para el ora-5?", "bandejas ora 05", "alfombra ora 03"]) {
+  const t = marcarOra(q);
+  caso(`"${q}" lleva la nota del GWM Ora`, /GWM Ora [35]/.test(t) && sinNotasDelSistema(t).trim() === q, t);
+}
+for (const q of ["ahora 5 minutos", "alfombra corolla 5 puertas", "a que hora 3 cierran", "hola"]) caso(`"${q}" no se toca`, marcarOra(q) === q);
+caso("\"alfombra ora5\" encuentra la del Ora 05", nombres("alfombra ora5")[0] === ORA);
 
 console.log(`\n${ok} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);
