@@ -51,6 +51,12 @@ const STOP_BUSQUEDA = new Set([
   // pase a un asesor). Ése era el motivo de que las dos cabinas se cotizaran igual
   // (26 ago 2026).
   "camion", "camiones",
+  // Cómo le dice el cliente a la alfombra bandeja: "bandejas plásticas para el piso".
+  // Casi ningún título dice "piso" (es la alfombra de siempre; la otra es la de BAÚL, que
+  // sí se exige) y ninguno dice "plástica": exigirlas dejaba en cero CUALQUIER auto
+  // ("alfombra de piso tiggo 2", "bandejas plasticas hilux"). Caso del Ora 5, 21 dic 2026.
+  // "bandejas" en plural, igual que "bandeja" (que ya estaba): el título dice "Bandeja".
+  "piso", "pisos", "plastica", "plasticas", "plastico", "plasticos", "bandejas",
   "que", "cual", "cuales", "una", "unas", "unos", "los", "las", "este", "esta", "estos", "estas",
   // Terminaciones/materiales que describen el producto, no el auto. Si se exigen, la
   // búsqueda se va a los productos de OTRAS marcas que comparten la terminación
@@ -113,6 +119,14 @@ const ERRATAS_ML = [
   // La versión de la alfombra bandeja: ML la escribe pegada ("4d") o separada ("4 D",
   // "3 D") según la publicación. Se pega, para que 3D/4D/5D sean siempre una palabra.
   [/\b([345]) d\b/g, "$1d"],
+  // El número del modelo con un CERO adelante: Mercado Libre publica el "Gwm Ora 05" y
+  // el cliente escribe "Ora 5". El "5" es obligatorio (es el modelo) y no aparecía en el
+  // título, así que la búsqueda daba cero y Max le negó dos veces una alfombra que estaba
+  // a la venta (21 dic 2026). Se saca el cero en los dos lados: "05" y "5" son lo mismo.
+  // De paso el "Ora 03", que es OTRO auto, deja de recibir la alfombra del Ora 05 (antes
+  // el "03" pasaba por año y no se exigía). No se toca el rango de años "Hilux 05-15" ni
+  // el modelo alfanumérico escrito separado ("Deepal S 05" es el S05, que va pegado).
+  [/(?<!\b[a-z]{1,2} )\b0(\d)\b(?! \d{2}\b)/g, "$1"],
 ];
 
 // Palabras que describen el PRODUCTO, no el auto. Van aparte de STOP_BUSQUEDA porque
@@ -391,6 +405,11 @@ function categoriaDe(consulta) {
   if (/alfombra/.test(q)) return (n) => /alfombra/.test(n);
   if (/(cubre ?auto|cubreauto|antigranizo|cobertor)/.test(q)) return (n) => /(cubre ?auto|cubreauto|antigranizo|cobertor)/.test(n);
   if (/(cubre ?asiento|cubreasiento|funda|butaca|tapizado)/.test(q)) return (n) => /(cubre ?asiento|cubreasiento|funda|butaca)/.test(n) && !/volante/.test(n);
+  // "Bandejas para el Ora 5", sin decir "alfombra": la bandeja ES la alfombra. Sin esto
+  // no había filtro de tipo y al que pedía bandejas le salían los cubreasientos del auto.
+  // Se sacan las otras categorías en vez de exigir "alfombra": el catálogo también tiene
+  // bandejas de decoración ("Bandeja Redonda Fibra Natural") que tienen que seguir saliendo.
+  if (/\bbandejas?\b/.test(q)) return (n) => /alfombra/.test(n) || !/(cubre ?asiento|cubreasiento|funda|butaca|volante|cubre ?auto|cubreauto|antigranizo|cobertor)/.test(n);
   return null;
 }
 
