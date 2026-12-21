@@ -2295,7 +2295,10 @@ async function alfombraVolvioAlStock(r, ctx) {
 // una con su precio. Lo único que lo dice es el título, así que se lee de ahí.
 // Devuelve "piso", "baul", "piso+baul", "caja" o null (no es una alfombra).
 export function piezaAlfombra(nombre) {
-  const partes = _normTxt(nombre).split("+").map(_tituloDe);
+  // "Mas" escrito con letras vale lo mismo que el "+": "Set Alfombra Gwm Ora 05 2026
+  // Bandejas Mas Alfombra Baul" trae las de piso Y la del baúl. Leída de corrido quedaba
+  // como "solo la del baúl" y Max le dijo al cliente que de piso no había (21 dic 2026).
+  const partes = _normTxt(nombre).split(/\+|\bmas\b/).map(_tituloDe);
   if (!/\balfombras?\b/.test(partes[0])) return null;
   const baul = (p) => /\bbaul\b/.test(p);
   if (/\bcaja\b/.test(partes[0])) return "caja";
@@ -3352,7 +3355,7 @@ export function filtrarJuegoAlfombras(texto, acciones = [], textoCharla = "") {
   const nombres = acciones.flatMap((a) => [...(a.resultado?.resultados || []), ...(a.resultado?.fotos || [])]).map((x) => x?.nombre);
   if (nombres.some((n) => piezaAlfombra(n) === "piso+baul")) return original;
   const charla = _normTxt(textoCharla);
-  if (/al[fo]{1,2}m?bra[^\]\n.?!]*\+[^\]\n.?!]*\b(baul|bual)\b/.test(charla)) return original;
+  if (/al[fo]{1,2}m?bra[^\]\n.?!]*(\+|\bmas\b)[^\]\n.?!]*\b(baul|bual)\b/.test(charla)) return original;
   if (!CATEGORIAS.alfombra.test(`${charla} ${_normTxt(original)}`)) return original;
   // Si en ESTE turno se habló de cubreasientos, "juego completo" puede ser el de asientos.
   if (CATEGORIAS.cubreasiento.test(_normTxt(original))) return original;
