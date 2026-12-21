@@ -6,7 +6,7 @@
 //
 // Corre con: node test_numero_con_cero.mjs   (sin red y sin IA: solo la búsqueda)
 process.env.CATALOGO_SIN_DISCO = "1";
-import { buscarPrecio, piezaAlfombra } from "./src/cerebro.js";
+import { buscarPrecio, piezaAlfombra, filtrarJuegoAlfombras, AVISO_ALFOMBRA_SOLO_SET, notaPiezasMostradas } from "./src/cerebro.js";
 
 let ok = 0, mal = 0;
 function caso(nombre, pasa, detalle = "") {
@@ -73,6 +73,22 @@ for (const [titulo, pieza] of [
   ["Alfombra Onix Sedan 2022 En Adel, Engomado Max Resitencia Negro", "piso"],
   ["Alfombra De Caja Toyota Hilux ,max Resistencia, Tira Empuja Negro", "caja"],
 ]) caso(`"${titulo}" es ${pieza}`, piezaAlfombra(titulo) === pieza, String(piezaAlfombra(titulo)));
+
+// TERCERA PARTE: del Ora 5 se vende SOLO el set. A "¿y la de piso sola?" Max contestó
+// "sí, la de piso sola la tenemos también" con un precio inventado ($4.990).
+{
+  const nota = (n) => `alfombra [Contexto interno — opciones que le coticé sin foto: 1) ${n} - $ 5.990.${notaPiezasMostradas([n])}]`;
+  const f = (t, n = ORA) => filtrarJuegoAlfombras(t, [], nota(n));
+  caso("la nota del set dice que no hay piezas sueltas", /SOLO se vende el set/.test(notaPiezasMostradas([ORA])));
+  caso("\"la de piso sola la tenemos\" → texto fijo", f("Sí, la de piso sola la tenemos también. ¿Cuál de las dos te conviene más?") === AVISO_ALFOMBRA_SOLO_SET);
+  caso("precio inventado de la de baúl sola → texto fijo", f("La de baúl sola sale $2.990.") === AVISO_ALFOMBRA_SOLO_SET);
+  const verdad = "No, la de piso sola no la tenemos: viene en set con la del baúl.";
+  caso("si dice la verdad no se toca", f(verdad) === verdad);
+  const set = "Es un set que trae la alfombra de piso y la del baúl, sale $5.990. ¿Te interesa?";
+  caso("presentar el set no se toca", f(set) === set);
+  const otro = "Sí, la de piso sola la tenemos.";
+  caso("otro auto (solo piso) no recibe el texto del set", f(otro, "Alfombra Tiggo 2 Bandeja Antiderame 3d Negro") === otro);
+}
 
 console.log(`\n${ok} bien, ${mal} mal`);
 process.exit(mal ? 1 : 0);

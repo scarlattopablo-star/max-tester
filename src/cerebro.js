@@ -1667,6 +1667,7 @@ Si el cliente pide una de estas cosas: decile la verdad con amabilidad (sin dram
 ⛔ SI YA LE DIJISTE ANTES QUE NO HABÍA, **NO LO REPITAS DE MEMORIA**: volvé a llamar a la herramienta y contestá con lo que te devuelva AHORA. El stock se sincroniza cada media hora y lo que dijiste hace un rato puede estar viejo; además tu respuesta anterior pudo ser un error. Si el cliente vuelve a preguntar por lo mismo, es porque le importa: buscá de nuevo, en serio. Lo que manda es la herramienta, nunca lo que vos dijiste antes en la charla.
 Cuando "consultar_precio" o "enviar_foto" no te devuelven productos, la herramienta te dice cuál de los CUATRO casos es. No son lo mismo y se responden distinto:
 - 🚗 CASO 0 — te devuelve **falta_modelo: true**: todavía no sabés qué auto tiene. ⛔ PROHIBIDO dar precio, nombrar un producto o mandar fotos: lo que hay en el sistema es de OTROS modelos y le estarías cotizando el de otro auto. Preguntale marca y modelo en una frase corta y amable ("¿Para qué vehículo es? Decime marca y modelo así te paso el precio exacto") y cuando te conteste, buscá de nuevo. Esto NO es decirle que no tenemos: es que todavía no sabés qué buscar.
+- 🚗 "ORA 5" / "Ora 05" / "Ora 03" SON AUTOS (GWM Ora, eléctricos): si el cliente escribe "alfombra bandeja ora 5", YA te dijo marca y modelo. ⛔ NO le preguntes para qué auto es: buscá directo con la herramienta ("alfombra ora 5"). En general, una palabra corta seguida de un número después del producto ("alfombra ora 5", "bandeja yuan 3", "alfombra aion ut") es el MODELO: buscalo antes de preguntar.
 ⚠️ ORDEN DE PRIORIDAD (no lo inviertas): si la herramienta dice **agotado: true**, ESO MANDA SIEMPRE y vas al CASO 1 — aunque el vehículo sea JMC, aunque sea una Strada. Las excepciones de más abajo son SOLO para el CASO 2. Un producto agotado es un producto que existe: ofrecele el aviso, no lo mandes al asesor. Y si dice **aMedida: true**, vas al CASO 3 y ahí NO se habla de stock para nada.
 - 🧶 ALFOMBRAS DEL BYD YUAN PRO (Rodrigo, 24 nov 2026): son SOLO para la Yuan Pro 100% ELÉCTRICA. ⛔ NO sirven para la Yuan Pro HÍBRIDA (DM-i): nunca digas ni insinúes que le calzan. Cuando se las muestres, el SISTEMA agrega la aclaración (no la repitas). Si el cliente te dice que la suya es la híbrida, para él no hay alfombra (el sistema le manda el texto oficial).
 - 🧶 ALFOMBRAS: NUNCA "ESTÁN ENTRANDO" (correcciones de Rodrigo, 14 oct 2026 — reemplaza la regla del 5 oct): ⛔ NUNCA digas ni insinúes que una alfombra está entrando, ingresando, en camino o que llega pronto. Las alfombras CON stock se venden normal y las A PEDIDO con los días que da Mercado Libre (sección DISPONIBILIDAD). Si está AGOTADA es el CASO 1 (el sistema le dice que no hay disponibilidad y le ofrece el aviso). Si para su vehículo no hay ninguna, es el CASO 2.
@@ -2327,7 +2328,9 @@ function notaPiezasAlfombra(nombres) {
     ? " ⛔ De este modelo SOLO hay alfombra de BAÚL: NO digas que también hay de piso, NO la ofrezcas ni le preguntes si la busca. Si la pide, decile que de piso para ese modelo no tenemos por ahora."
     : piezas.size === 1 && piezas.has("piso")
       ? " ⛔ De este modelo NO hay alfombra de baúl ni ninguna que la traiga: NO ofrezcas \"el juego completo\" ni la del baúl. Si la pide, decile que de baúl para ese modelo no tenemos por ahora."
-      : "";
+      : piezas.size === 1 && piezas.has("piso+baul")
+        ? " ⛔ De este modelo SOLO se vende el SET (piso + baúl juntos, un solo precio): NO hay la de piso sola ni la de baúl sola, NO las ofrezcas y NO inventes un precio por separado. Si pide una sola, decile que para ese modelo viene únicamente en set."
+        : "";
   return `🧩 QUÉ TRAE CADA ALFOMBRA (tal cual su título de Mercado Libre): ${detalle}. ⛔ Cada publicación es un producto aparte, con SU precio. NO digas que la de piso viene con / incluye / se complementa con la del baúl si su título no lo dice, NO armes un "juego" o "conjunto" de piso + baúl y NO sumes los precios de dos publicaciones. Al presentarlas, decí de qué pieza es cada una (de piso, de baúl o las dos): el cliente no lo puede adivinar por la foto. Si el cliente pregunta si trae la del baúl, contestale según esto.${falta}`;
 }
 
@@ -2343,6 +2346,7 @@ export function notaPiezasMostradas(nombres) {
   let falta = "";
   if (nombres.length < 4 && piezas.size === 1 && piezas.has("piso")) falta = " De este modelo NO hay alfombra de baúl ni ninguna que la traiga: no la ofrezcas, no digas que la tenemos y no le ofrezcas esperarla, encargarla ni conseguirla.";
   if (nombres.length < 4 && piezas.size === 1 && piezas.has("baul")) falta = " De este modelo SOLO hay alfombra de baúl: no ofrezcas ni digas que tenemos la de piso, ni le ofrezcas esperarla, encargarla ni conseguirla.";
+  if (nombres.length < 4 && piezas.size === 1 && piezas.has("piso+baul")) falta = " De este modelo SOLO se vende el set (piso + baúl juntos, un solo precio): no hay la de piso sola ni la de baúl sola, no las ofrezcas ni les pongas precio por separado.";
   return ` Qué trae cada alfombra (título de Mercado Libre): ${items.map((p, i) => `opción ${i + 1}: ${QUE_TRAE[p]}`).join(" · ")}.${falta}`;
 }
 
@@ -3349,10 +3353,26 @@ const _OFRECE_JUEGO = /juego complet|complet\w* (el|tu|su) juego|armar (el|un) j
 const _OFRECE_PIEZA = /tenemos|tengo|\bhay\b|disponible|muestro|mostrar|paso|interesa|queres|quieres|ofrec|opciones|esper|entre\b|llegue|ingres|consig|encarg|pedido|traer|traemos|conseguir/;
 const _NO_HAY_PIEZA = /\bno (la |lo |las |los )?(tenemos|tengo|hay)|sin stock|agotad|no contamos/;
 const _NIEGA_JUEGO = /\bno\b|\bsolo\b|\bsolamente\b|aparte|por separado|separad|cada una/;
+export const AVISO_ALFOMBRA_SOLO_SET = "Para ese modelo la alfombra viene únicamente en set: las de piso más la del baúl, juntas. Por separado no la tenemos. ¿Te interesa el set?";
 export function filtrarJuegoAlfombras(texto, acciones = [], textoCharla = "") {
   const original = String(texto || "");
   if (!original.trim()) return original;
   const nombres = acciones.flatMap((a) => [...(a.resultado?.resultados || []), ...(a.resultado?.fotos || [])]).map((x) => x?.nombre);
+  // SOLO SET (Ora 5, 21 dic 2026): de ese modelo se vende únicamente el set piso + baúl.
+  // A "¿y la de piso sola?" Max contestó "sí, la de piso sola la tenemos también" y le
+  // puso un precio inventado ($4.990). Si afirma una pieza suelta, sale el texto fijo.
+  {
+    const vistos = nombres.filter(Boolean).length ? nombres.filter(Boolean) : _ultimosMostrados(textoCharla);
+    const pz = vistos.map((n) => piezaAlfombra(n)).filter(Boolean);
+    if (pz.length && vistos.length < 4 && pz.every((x) => x === "piso+baul")) {
+      const afirmaSuelta = _frases(original).map((f) => _normTxt(original.slice(f.ini, f.fin))).some((n) =>
+        /\b(piso|baul)\b/.test(n)
+        && /\b(sola|solas|solo|suelta|sueltas|separad\w*|aparte|individual\w*)\b/.test(n)
+        && (_OFRECE_PIEZA.test(n) || /\$\s?\d/.test(n))
+        && !/\bno\b|\bset\b|\bjunt\w*|\bni\b/.test(n));
+      if (afirmaSuelta) return AVISO_ALFOMBRA_SOLO_SET;
+    }
+  }
   if (nombres.some((n) => piezaAlfombra(n) === "piso+baul")) return original;
   const charla = _normTxt(textoCharla);
   if (/al[fo]{1,2}m?bra[^\]\n.?!]*(\+|\bmas\b)[^\]\n.?!]*\b(baul|bual)\b/.test(charla)) return original;
