@@ -8,10 +8,11 @@ import { fileURLToPath } from "url";
 import { dirname, join } from "path";
 import { procesarMensaje } from "./handler.js";
 import { saludoInicial } from "./cerebro.js";
+import { licenciaEnCurso } from "./config.js";
 import { reiniciar, historial, agregar, cargarConversaciones, ultimasConversaciones, conversacionesEntre, reclamarTareaUnica } from "./memoria.js";
 import { cargarLecciones, programarAprendizaje, analizarAhora, estadoAprendizaje } from "./aprendizaje.js";
 import { sleep, delayEscritura } from "./humano.js";
-import { programarAvisoVuelta, anotadosVuelta } from "./licencia.js";
+import { programarAvisoVuelta, anotadosVuelta, segunLaFecha, TXT as LICENCIA_TXT } from "./licencia.js";
 import { programarSync, haySyncML, ultimaSync, sincronizar, diagnosticoPausadas } from "./sync_ml.js";
 import { infoCatalogo, productos, agotados } from "./catalogo_vivo.js";
 import { esperasPendientes, listarPreventas, estadoPreventas, hayEsperas } from "./esperas.js";
@@ -92,7 +93,7 @@ app.get("/api/greeting", (req, res) => {
   const chatId = req.query.chatId ? String(req.query.chatId) : "";
   const previo = chatId ? historial(chatId) : [];
   if (previo.length) return res.json({ texto: null, yaSaludo: true }); // ya hay charla, no saludar de nuevo
-  const texto = saludoInicial();
+  const texto = licenciaEnCurso() ? segunLaFecha(LICENCIA_TXT.aviso) : saludoInicial();
   if (chatId) agregar(chatId, "assistant", texto);
   res.json({ texto });
 });
