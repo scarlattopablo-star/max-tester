@@ -3,7 +3,10 @@
 // pero SOLO si el aviso puede llegar.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { pausarAlDerivar } from "./avisos_equipo.js";
+import { pausarAlDerivar as _pausar } from "./avisos_equipo.js";
+
+// Fecha fija fuera de la licencia (en la licencia no se pausa: ver licencia.test.mjs).
+const pausarAlDerivar = (acciones, salud) => _pausar(acciones, salud, Date.UTC(2026, 10, 19, 15));
 
 const derivo = [{ herramienta: "derivar_a_humano", input: { motivo: "otro", resumen: "Clio" }, resultado: { ok: true } }];
 const vivo = { destinos: [{ numero: "…123", ok: true, ultimoOk: "2026-11-19T12:00:00.000Z" }] };

@@ -12,6 +12,7 @@
 // Si se agrega una herramienta que debe avisar, va en HERRAMIENTAS_QUE_AVISAN y
 // el test de cobertura (avisos_equipo.test.mjs) obliga a escribirle el aviso.
 import { enviarTexto, linkWa } from "./notificador.js";
+import { licenciaEnCurso } from "./config.js";
 import { linkTurno } from "./confirmacion_turno.js";
 import { dijoQueTransfirio, maxVioUnComprobante, esPagoPorTransferencia } from "./ws_mensaje.js";
 import { pedidosWebDe, marcarPedidosWebAvisados, pedirMailComprobante } from "./pedidos_web_espera.js";
@@ -62,7 +63,9 @@ function accionAvisa(a) {
  *  sep y nov 2026), nadie se entera de la derivación y pausar a Max dejaría al
  *  cliente hablándole a la nada. `saludCanal` es la salida de avisos_salud.salud().
  *  PURA: devuelve true/false, quien llama hace la pausa. */
-export function pausarAlDerivar(acciones = [], saludCanal = null) {
+export function pausarAlDerivar(acciones = [], saludCanal = null, ahora = Date.now()) {
+  // De licencia no contesta nadie: si Max se callara, el cliente quedaría solo.
+  if (licenciaEnCurso(ahora)) return false;
   const derivo = (acciones || []).some((a) => a?.herramienta === "derivar_a_humano" && accionAvisa(a));
   if (!derivo) return false;
   // Al menos un número de avisos que YA entregó y no está rebotando.

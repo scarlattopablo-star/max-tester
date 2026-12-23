@@ -229,6 +229,32 @@ async function idsPorEstado(tk, estado = "active") {
   return ids;
 }
 
+// Activas + pausadas. Desde el 23 dic 2026 ML le contesta 200 con la lista VACÍA al
+// token de la aplicación aunque las publicaciones siguen activas: en ese caso se
+// vuelve a pedir con el token del VENDEDOR. `quien` sale en /api/estado.
+export async function listarIds(tk, tokenVendedor = tokenUsuario) {
+  const listar = (t) => Promise.all([
+    idsPorEstado(t, "active"),
+    // Que falle el listado de pausados NO puede voltear el sync entero: en el
+    // peor caso nos quedamos sin agotados nuevos, pero el catálogo se actualiza.
+    idsPorEstado(t, "paused").catch((e) => {
+      console.error("⚠ No pude listar las publicaciones pausadas:", e.message);
+      return [];
+    }),
+  ]);
+  const [idsAct, idsPau] = await listar(tk);
+  if (idsAct.length) return { idsAct, idsPau, quien: "app" };
+  let tkV = null;
+  try { tkV = await tokenVendedor(); } catch (e) { return { idsAct, idsPau, quien: `app; el del vendedor falló: ${e.message}` }; }
+  if (!tkV) return { idsAct, idsPau, quien: "app; no hay token de vendedor vigente" };
+  try {
+    const [a, p] = await listar(tkV);
+    return { idsAct: a, idsPau: p.length ? p : idsPau, quien: "vendedor" };
+  } catch (e) {
+    return { idsAct, idsPau, quien: `app; con el del vendedor: ${e.message}` };
+  }
+}
+
 // ── Detalle (título, fotos, stock) de cada publicación, de a 20 (multiget) ──
 // Devuelve DOS listas:
 //   activos  → se pueden vender hoy (status active y stock > 0). Es el catálogo.
@@ -379,19 +405,11 @@ export async function sincronizar() {
     //    Pedimos los ACTIVOS y también los PAUSADOS: de estos últimos sale la lista
     //    de agotados que Max usa para ofrecer "te aviso cuando llegue".
     try {
-      const [idsAct, idsPau] = await Promise.all([
-        idsPorEstado(tk, "active"),
-        // Que falle el listado de pausados NO puede voltear el sync entero: en el
-        // peor caso nos quedamos sin agotados nuevos, pero el catálogo se actualiza.
-        idsPorEstado(tk, "paused").catch((e) => {
-          console.error("⚠ No pude listar las publicaciones pausadas:", e.message);
-          return [];
-        }),
-      ]);
+      const { idsAct, idsPau, quien } = await listarIds(tk);
       const det = await detallesDe(tk, [...idsAct, ...idsPau]);
       items = dedup(det.activos);
       caidos = det.agotados;
-      via = "users/items";
+      via = `users/items, token ${quien}, ${idsAct.length} activas y ${idsPau.length} pausadas`;
     } catch (e1) {
       // 2) Respaldo: búsqueda pública por seller_id (por si vuelve a habilitarse).
       try {

@@ -1,6 +1,6 @@
 // Handler único e independiente del canal.
 // Lo usan por igual el simulador, WhatsApp (Baileys) e Instagram.
-import { responder, conAvisoLicencia, notaPiezasMostradas, notaCotizadas } from "./cerebro.js";
+import { responder, conAvisoLicencia, textoEnLicencia, notaPiezasMostradas, notaCotizadas } from "./cerebro.js";
 import { historial, agregar, contextoVigente } from "./memoria.js";
 import { respuestaInstagram } from "./instagram.js";
 import { guardarComprobanteDataUri } from "./comprobantes.js";
@@ -45,7 +45,7 @@ export async function procesarMensaje({ chatId, texto, canal = "whatsapp", image
   // de qué charla/cliente vino la venta para avisar al equipo con ese dato).
   const ctx = { chatId, contacto };
   const { texto: textoMax, acciones, imagenesEnviar = [], videosEnviar = [] } = await responder(texto, previo, imagenes, ctx);
-  const respuesta = conAvisoLicencia(textoMax, previo);
+  const respuesta = conAvisoLicencia(textoEnLicencia(textoMax), previo);
   // Guardamos los comprobantes (imágenes/PDF) que mandó el cliente y dejamos un
   // marcador liviano con el id en el historial (el base64 NO va al historial: es
   // pesado y el modelo no lo necesita). Si no se pudo guardar (sin base, muy grande),
