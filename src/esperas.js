@@ -17,6 +17,7 @@ import { neon } from "@neondatabase/serverless";
 import { aWaId, enviarPlantillaMeta, enviarTextoMeta, metaConfigurado } from "./meta_api.js";
 import { estaDisponible, productos } from "./catalogo_vivo.js";
 import { agregar } from "./memoria.js";
+import { licenciaEnCurso } from "./config.js";
 
 // Cuánto vive una espera. Pasado ese plazo se vence sola y NO se avisa: si el
 // producto tarda medio año en volver, el cliente ya compró en otro lado y el
@@ -286,6 +287,8 @@ const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 // catálogos entre corridas) evita el falso positivo del primer sync tras un deploy.
 export async function revisarReposiciones() {
   if (!usaDB) return { revisadas: 0, avisados: 0 };
+  // De licencia no se invita a comprar: las esperas quedan pendientes para la vuelta.
+  if (licenciaEnCurso()) return { revisadas: 0, avisados: 0 };
   await asegurarTabla();
   const vencidas = await vencerViejas();
   const pendientes = await esperasPendientes();
