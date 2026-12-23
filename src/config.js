@@ -34,6 +34,20 @@ export const NEGOCIO = {
 // "Día de la Cultura" (no era feriado: el 12 de octubre cayó lunes).
 export const DIAS_CERRADO = {};
 
+// LICENCIA DEL LOCAL (Pablo, 23 dic 2026): "estaremos cerrados por licencia desde el
+// 24/12 al 11/01/27". Las dos fechas INCLUIDAS: el primer día abierto es el 12/01.
+// Max lo avisa UNA vez por charla desde ya (avisoLicencia, lo pone el código) y deja de
+// hacerlo solo cuando pasa `hasta`. Para la próxima licencia, cambiar fechas y textos.
+export const LICENCIA = {
+  desde: "2026-12-24",
+  hasta: "2027-01-11",
+  antes: "Te informamos que estaremos cerrados por licencia desde el 24/12 al 11/01/27.",
+  durante: "Te informamos que estamos cerrados por licencia desde el 24/12 al 11/01/27.",
+};
+for (let t = Date.parse(LICENCIA.desde); t <= Date.parse(LICENCIA.hasta); t += 86400000) {
+  DIAS_CERRADO[new Date(t).toISOString().slice(0, 10)] = "licencia";
+}
+
 // ───────────────────────────────────────────────────────────────────
 // ENVÍOS — se hacen ÚNICAMENTE por DAC (agencia de encomiendas).
 // Para coordinar un envío Max pide: nombre completo, teléfono y dirección.
