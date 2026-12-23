@@ -35,18 +35,12 @@ export const NEGOCIO = {
 export const DIAS_CERRADO = {};
 
 // LICENCIA DEL LOCAL (Pablo, 23 dic 2026): "estaremos cerrados por licencia desde el
-// 24/12 al 11/01/27". Las dos fechas INCLUIDAS: el primer día abierto es el 12/01.
-// Max lo avisa UNA vez por charla desde ya (avisoLicencia, lo pone el código) y deja de
-// hacerlo solo cuando pasa `hasta`. Para la próxima licencia, cambiar fechas y textos.
+// 24/12 al 11/01/27", las dos fechas INCLUIDAS. Desde `soloAviso` (esa misma tarde) Max
+// deja de vender y solo avisa: ver licencia.js, donde también están los textos.
 export const LICENCIA = {
   desde: "2026-12-24",
   hasta: "2027-01-11",
-  vuelta: "12/01",
-  // Desde el cierre del último día abierto (23/12, 18:00 en Uruguay = 21:00 UTC) no
-  // contesta nadie del equipo: ahí empieza licenciaEnCurso().
-  sinEquipoDesde: Date.UTC(2026, 11, 23, 21),
-  antes: "Te informamos que estaremos cerrados por licencia desde el 24/12 al 11/01/27. Podés dejarnos tu pedido por acá igual.",
-  durante: "Te informamos que estamos cerrados por licencia desde el 24/12 al 11/01/27. Podés dejarnos tu pedido por acá y lo preparamos a la vuelta.",
+  soloAviso: Date.UTC(2026, 11, 23, 16, 30),
 };
 for (let t = Date.parse(LICENCIA.desde); t <= Date.parse(LICENCIA.hasta); t += 86400000) {
   DIAS_CERRADO[new Date(t).toISOString().slice(0, 10)] = "licencia";
@@ -54,7 +48,7 @@ for (let t = Date.parse(LICENCIA.desde); t <= Date.parse(LICENCIA.hasta); t += 8
 const _diaUy = (ms) => new Date(ms - 3 * 3600 * 1000).toISOString().slice(0, 10);
 // ¿Hoy el equipo está de licencia? Todo lo especial de la licencia cuelga de acá: el
 // 12/01 da false y Max vuelve solo a trabajar como siempre (pedido de Pablo).
-export const licenciaEnCurso = (ahora = Date.now()) => ahora >= LICENCIA.sinEquipoDesde && _diaUy(ahora) <= LICENCIA.hasta;
+export const licenciaEnCurso = (ahora = Date.now()) => ahora >= LICENCIA.soloAviso && _diaUy(ahora) <= LICENCIA.hasta;
 
 // ───────────────────────────────────────────────────────────────────
 // ENVÍOS — se hacen ÚNICAMENTE por DAC (agencia de encomiendas).

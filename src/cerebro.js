@@ -5,7 +5,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { readFileSync } from "fs";
 import { fileURLToPath } from "url";
 import { dirname, join } from "path";
-import { LICENCIA, licenciaEnCurso, cubreasientosAlEquipoActivo, AVISO_CUBREASIENTO_AL_EQUIPO, AVISO_CUBREASIENTO_YA_DERIVADO, TELEFONO_URGENCIAS, NEGOCIO, proveedorIA, ASISTENTE, ENVIOS, CUBREASIENTOS, AVISO_COLOCACION, AVISO_ENVIO, PLAZO_ENVIO, AVISO_DISPONIBILIDAD, AVISO_AGOTADO, AVISO_AGOTADO_ALFOMBRA, AVISO_ALFOMBRA_NO_DISPONIBLE, AVISO_ALFOMBRA_YUAN_PRO, AVISO_ALFOMBRA_YUAN_PRO_HIBRIDA, AVISO_CUBREASIENTO_NO_DISPONIBLE, AVISO_DEMORA, TEXTO_MATERIAL_EXCLUSIVO, MUESTRA_COLORES, TELEFONO_CONSULTAS, ALFOMBRAS_ENTRANDO, AVISO_ALFOMBRA_ENTRANDO, AVISO_A_MEDIDA, AVISO_PASO_ASESOR, AVISO_STOCK_SIN_PUBLICAR, PEDIR_VEHICULO, NO_HACEMOS, FRASE_CONSULTO, DIAS_CERRADO, tiendaMLPorModelo } from "./config.js";
+import { cubreasientosAlEquipoActivo, AVISO_CUBREASIENTO_AL_EQUIPO, AVISO_CUBREASIENTO_YA_DERIVADO, TELEFONO_URGENCIAS, NEGOCIO, proveedorIA, ASISTENTE, ENVIOS, CUBREASIENTOS, AVISO_COLOCACION, AVISO_ENVIO, PLAZO_ENVIO, AVISO_DISPONIBILIDAD, AVISO_AGOTADO, AVISO_AGOTADO_ALFOMBRA, AVISO_ALFOMBRA_NO_DISPONIBLE, AVISO_ALFOMBRA_YUAN_PRO, AVISO_ALFOMBRA_YUAN_PRO_HIBRIDA, AVISO_CUBREASIENTO_NO_DISPONIBLE, AVISO_DEMORA, TEXTO_MATERIAL_EXCLUSIVO, MUESTRA_COLORES, TELEFONO_CONSULTAS, ALFOMBRAS_ENTRANDO, AVISO_ALFOMBRA_ENTRANDO, AVISO_A_MEDIDA, AVISO_PASO_ASESOR, AVISO_STOCK_SIN_PUBLICAR, PEDIR_VEHICULO, NO_HACEMOS, FRASE_CONSULTO, DIAS_CERRADO, tiendaMLPorModelo } from "./config.js";
 import { solicitarTurno } from "./agenda.js";
 import { stockSinPublicar, resumenParaEquipo } from "./stock_sin_publicar.js";
 import { registrarPedido } from "./pedidos.js";
@@ -1498,39 +1498,6 @@ export function calendarioLocal(dias = 8, desde = Date.now()) {
   return out;
 }
 
-// Aviso de la licencia (LICENCIA en config.js): null cuando ya pasó.
-export function avisoLicencia(ahora = Date.now()) {
-  const hoy = new Date(ahora - 3 * 3600 * 1000).toISOString().slice(0, 10);
-  if (hoy > LICENCIA.hasta) return null;
-  return hoy < LICENCIA.desde ? LICENCIA.antes : LICENCIA.durante;
-}
-
-// Mientras el equipo está de licencia, ningún texto (ni los fijos del código ni los que
-// escriba el modelo) puede prometer respuesta "enseguida" ni entrega en el día. Fuera de
-// la licencia devuelve el texto TAL CUAL.
-export function textoEnLicencia(texto, ahora = Date.now()) {
-  if (!texto || !licenciaEnCurso(ahora)) return texto;
-  const desde = `a partir del ${LICENCIA.vuelta}, cuando volvamos de la licencia`;
-  return String(texto)
-    .replace(AVISO_CUBREASIENTO_AL_EQUIPO, `Las consultas de cubreasientos las atiende directamente nuestro equipo de ventas. Ya les dejé anotada tu consulta y se van a comunicar con vos ${desde}.`)
-    .replace(AVISO_CUBREASIENTO_YA_DERIVADO, `Tu consulta de cubreasientos ya quedó anotada para nuestro equipo de ventas: se van a comunicar con vos ${desde}.`)
-    .replace(FRASE_CONSULTO, `Lo dejo anotado para que lo confirme un asesor: se comunican con vos ${desde}.`)
-    .replace(`Tenemos una demora de entrega de ${PLAZO_ENVIO}.`, `Tenemos una demora de entrega de ${PLAZO_ENVIO}, contados desde el ${LICENCIA.vuelta}, cuando volvemos de la licencia.`)
-    .replace(/\b(?:a la brevedad(?: posible)?|en breve|enseguida|en seguida)\b(?=[^.!?\n]*\b(?:comunic|contact|confirm|respond|contest|escrib|ayud|llam|env[ií]|atiend))/gi, `a partir del ${LICENCIA.vuelta}`)
-    .replace(/(\b(?:comunic|contact|confirm|respond|contest|escrib|ayud|llam|env[ií]|atiend)[^.!?\n]*?)\b(?:a la brevedad(?: posible)?|en breve|enseguida|en seguida)\b/gi, `$1a partir del ${LICENCIA.vuelta}`)
-    .replace(/\b(?:(?:de|con|para|es)\s+)?entrega inmediata\b/gi, `en stock, con entrega a partir del ${LICENCIA.vuelta}`);
-}
-
-// Le suma el aviso a la respuesta UNA vez por charla. Lo pone el CÓDIGO para que
-// salga siempre y con las fechas exactas. Si Max ya las dijo, no se repite.
-export function conAvisoLicencia(texto, previo = [], ahora = Date.now()) {
-  const aviso = avisoLicencia(ahora);
-  if (!aviso || !texto) return texto;
-  const yaLoDice = (t) => /licencia/i.test(t) && /\b24\b/.test(t) && /\b11\b/.test(t);
-  const dicho = (previo || []).some((m) => m.role === "assistant" && yaLoDice(String(m.content || "")));
-  return dicho || yaLoDice(texto) ? texto : `${texto}\n\n${aviso}`;
-}
-
 const _al = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const _cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -1914,18 +1881,10 @@ function systemPromptDinamico() {
   const prohibidos = ["Buenos días", "Buenas tardes", "Buenas noches"].filter((s) => !m.saludos.includes(s));
   const cal = calendarioLocal();
   const calTxt = cal.map((c, k) => `  · ${k === 0 ? "HOY " : k === 1 ? "MAÑANA " : ""}${c.dia} ${c.num} (${c.fecha}): ${c.abre ? "ABIERTO, horario normal" : c.motivo ? `CERRADO (${c.motivo})` : "CERRADO (fin de semana)"}`).join("\n");
-  const licencia = avisoLicencia();
-  const licenciaTxt = licencia ? `
-- 🏖️ LICENCIA (REGLA DURA, manda sobre cualquier otra regla de horario, retiro, turno, envío o asesor): el local está CERRADO por licencia desde el 24/12/2026 al 11/01/2027, los dos días incluidos, y se reabre el martes 12/01. En esas fechas no hay retiros, turnos, despachos ni nadie del equipo contestando.
-  · ✅ LOS PEDIDOS SE TOMAN IGUAL (pedido de Pablo): asesorá, cotizá, mandá fotos y tomá el pedido con "tomar_pedido" y los medios de pago de siempre. Antes de cerrar, decile al cliente que el pedido queda anotado y se prepara cuando reabrimos: el retiro o el despacho es a partir del 12/01.
-  · Los plazos (envío, artículos a pedido) se cuentan desde el 12/01. No des una fecha exacta de llegada.
-  · Si preguntan cuándo pueden pasar o por el horario, decí esas fechas.
-  · Los avisos al equipo se mandan igual (derivar_a_humano, comprobantes), pero quedan para la vuelta.${licenciaEnCurso() ? ' ⛔ HOY el equipo YA está de licencia: NUNCA digas "enseguida", "a la brevedad", "en un momento", "en el día" ni "entrega inmediata". Decí que el equipo le responde a partir del 12/01. Tampoco mandes a llamar al local: no atiende nadie.' : ""}
-  · El sistema ya le agrega el aviso de la licencia una vez por charla: no lo repitas vos salvo que pregunte por horarios, retiro, turnos o entregas, o al cerrar un pedido.` : "";
   let base = `# Momento actual (Uruguay)
 - Ahora en Uruguay es ${m.dia} y son las ${m.horaTxt} (es ${m.parte}). Hoy es ${m.fecha} (formato para agendar: YYYY-MM-DD; usalo para entender "mañana", "el viernes", etc.).
 - 📅 CALENDARIO DEL LOCAL (la ÚNICA verdad sobre qué días abre; ya está calculado, no lo recalcules):
-${calTxt}${licenciaTxt}
+${calTxt}
 - ⛔ FERIADOS (REGLA DURA): NO sabés qué feriados hay ni si el local cierra en alguno. NUNCA digas que un día "es feriado", "no se trabaja", "no abrimos" o "estamos cerrados" si en el calendario de arriba dice ABIERTO. De lunes a viernes se abre en el horario normal salvo que el calendario diga CERRADO. Si el cliente pregunta por un feriado que no figura, decile que de lunes a viernes atendemos en el horario normal y que para confirmar un feriado puntual llame al ${TELEFONO_CONSULTAS}. Usá los números de día del calendario: no escribas "viernes 18" si el viernes es otro número.
 - ⛔ SALUDO SEGÚN LA HORA (REGLA DURA, NO LA ROMPAS): si vas a saludar, usá EXACTAMENTE "${op}" porque ahora es ${m.parte}. Está TERMINANTEMENTE PROHIBIDO usar ${prohibidos.map((s) => `"${s}"`).join(" ni ")} ahora — no corresponden a esta hora (${m.horaTxt}). Mañana = "Buenos días/Buen día" (06:00–11:59), tarde = "Buenas tardes" (12:00–19:59), noche = "Buenas noches" (20:00–05:59). Antes de saludar, mirá la hora (${m.horaTxt}) y elegí el saludo correcto.`;
   // Lecciones automáticas APAGADAS por defecto (pedido de Pablo, 15 oct 2026). Las

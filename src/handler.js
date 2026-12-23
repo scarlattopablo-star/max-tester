@@ -1,10 +1,13 @@
 // Handler único e independiente del canal.
 // Lo usan por igual el simulador, WhatsApp (Baileys) e Instagram.
-import { responder, conAvisoLicencia, textoEnLicencia, notaPiezasMostradas, notaCotizadas } from "./cerebro.js";
+import { responder, notaPiezasMostradas, notaCotizadas } from "./cerebro.js";
 import { historial, agregar, contextoVigente } from "./memoria.js";
 import { respuestaInstagram } from "./instagram.js";
 import { guardarComprobanteDataUri } from "./comprobantes.js";
 import { setOptIn } from "./clientes.js";
+import { licenciaEnCurso } from "./config.js";
+import { responderEnLicencia, sinCharlaDeLicencia, segunLaFecha, TXT as LICENCIA_TXT } from "./licencia.js";
+import { registrarDerivacion } from "./derivaciones.js";
 
 // El pie de la plantilla "volvio_stock_max" le promete al cliente que respondiendo
 // BAJA deja de recibir avisos. Esto es lo que cumple esa promesa (y es lo que Meta
@@ -20,7 +23,7 @@ export async function procesarMensaje({ chatId, texto, canal = "whatsapp", image
   if (canal === "instagram") {
     const previos = historial(chatId).filter((m) => m.role === "user").length;
     agregar(chatId, "user", texto || "(foto)");
-    const respuesta = respuestaInstagram(previos);
+    const respuesta = licenciaEnCurso() ? segunLaFecha(LICENCIA_TXT.aviso) : respuestaInstagram(previos);
     agregar(chatId, "assistant", respuesta);
     return { texto: respuesta, acciones: [] };
   }
@@ -40,12 +43,31 @@ export async function procesarMensaje({ chatId, texto, canal = "whatsapp", image
   }
 
   // WhatsApp / simulador / web: agente completo con IA.
-  const previo = contextoVigente(historial(chatId));
+  const previo = sinCharlaDeLicencia(contextoVigente(historial(chatId)));
+
+  // DE LICENCIA: contesta el código y la IA no interviene (ver licencia.js).
+  if (licenciaEnCurso()) {
+    const archivos = [];
+    for (const dataUri of imagenes || []) {
+      const id = await guardarComprobanteDataUri(chatId, dataUri);
+      if (id) archivos.push(/^data:application\/pdf/i.test(dataUri) ? `[comprobante-pdf #${id}]` : `[comprobante #${id}]`);
+    }
+    const conArchivo = !!(imagenes || []).length || /\[El cliente te mand[oó] un archivo/i.test(String(texto || ""));
+    const respuesta = await responderEnLicencia({ texto, previo, contacto, canal, conArchivo });
+    agregar(chatId, "user", [texto, ...archivos].filter(Boolean).join(" ") || "[el cliente mandó un archivo]");
+    agregar(chatId, "assistant", respuesta);
+    // Un PDF ya lo registra solo avisos_equipo.js como comprobante. Una FOTO puede ser un
+    // comprobante o cualquier otra cosa: se le deja el aviso al equipo para la vuelta.
+    const hayFoto = (imagenes || []).some((d) => !/^data:application\/pdf/i.test(d));
+    const input = { motivo: "otro", resumen: "DE LICENCIA: el cliente mandó una foto (puede ser un comprobante de pago). Revisar a la vuelta." };
+    const acciones = hayFoto ? [{ herramienta: "derivar_a_humano", input, resultado: registrarDerivacion(input) }] : [];
+    return { texto: respuesta, acciones, imagenesEnviar: [], videosEnviar: [] };
+  }
+
   // Contexto de la conversación para las herramientas (ej: crear_link_pago guarda
   // de qué charla/cliente vino la venta para avisar al equipo con ese dato).
   const ctx = { chatId, contacto };
-  const { texto: textoMax, acciones, imagenesEnviar = [], videosEnviar = [] } = await responder(texto, previo, imagenes, ctx);
-  const respuesta = conAvisoLicencia(textoEnLicencia(textoMax), previo);
+  const { texto: respuesta, acciones, imagenesEnviar = [], videosEnviar = [] } = await responder(texto, previo, imagenes, ctx);
   // Guardamos los comprobantes (imágenes/PDF) que mandó el cliente y dejamos un
   // marcador liviano con el id en el historial (el base64 NO va al historial: es
   // pesado y el modelo no lo necesita). Si no se pudo guardar (sin base, muy grande),
