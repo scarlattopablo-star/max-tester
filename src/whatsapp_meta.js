@@ -12,6 +12,7 @@ import { agregar, cargarConversaciones } from "./memoria.js";
 import { registrarMensajeMax } from "./metricas.js";
 import { cargarEstado, esHumano, marcarHumano } from "./previas.js";
 import { registrarTransporte } from "./notificador.js";
+import { licenciaEnCurso } from "./config.js";
 import { avisarAcciones, pideAtencionDelEquipo, pausarAlDerivar } from "./avisos_equipo.js";
 import { esPdf, notaDocumento, dijoQueTransfirio } from "./ws_mensaje.js";
 import { guardarComprobanteDataUri } from "./comprobantes.js";
@@ -453,6 +454,12 @@ async function procesarEntrante(msg, value) {
     diag("recibido", { jid: tel, anuncio: !!anuncio, tieneTexto: true, tieneDocumento: true, tel });
     console.log(`📎 ${tel}: documento${doc.nombre ? ` "${doc.nombre}"` : ""}${dataUri ? " (PDF legible para el cerebro)" : ""}`);
     encolar(tel, { texto, imagenes: dataUri ? [dataUri] : [], contacto, msgId: msg.id, pdf: esPdf(doc) });
+    return;
+  }
+
+  // De licencia el audio recibe el mismo aviso que un texto (no "escribime y te ayudo").
+  if (msg.type === "audio" && licenciaEnCurso()) {
+    encolar(tel, { texto: "[el cliente mandó un audio]", contacto, msgId: msg.id });
     return;
   }
 

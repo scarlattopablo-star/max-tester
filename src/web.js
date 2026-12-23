@@ -11,6 +11,7 @@ import { saludoInicial } from "./cerebro.js";
 import { reiniciar, historial, agregar, cargarConversaciones, ultimasConversaciones, conversacionesEntre, reclamarTareaUnica } from "./memoria.js";
 import { cargarLecciones, programarAprendizaje, analizarAhora, estadoAprendizaje } from "./aprendizaje.js";
 import { sleep, delayEscritura } from "./humano.js";
+import { programarAvisoVuelta, anotadosVuelta } from "./licencia.js";
 import { programarSync, haySyncML, ultimaSync, sincronizar, diagnosticoPausadas } from "./sync_ml.js";
 import { infoCatalogo, productos, agotados } from "./catalogo_vivo.js";
 import { esperasPendientes, listarPreventas, estadoPreventas, hayEsperas } from "./esperas.js";
@@ -168,6 +169,14 @@ app.get("/api/esperas", async (req, res) => {
   const lista = await esperasPendientes();
   const filtrada = q ? lista.filter((e) => String(e.titulo || "").toLowerCase().includes(q)) : lista;
   res.json({ total: lista.length, encontrados: filtrada.length, resultados: filtrada });
+});
+
+// Anotados para el mensaje de vuelta de la licencia (solo lectura, misma clave).
+app.get("/api/licencia", async (req, res) => {
+  const auth = req.headers.authorization || "";
+  if (!process.env.NOTIFY_TOKEN || auth !== `Bearer ${process.env.NOTIFY_TOKEN}`) return res.status(401).json({ error: "no autorizado" });
+  try { const l = await anotadosVuelta(); res.json({ total: l.length, resultados: l }); }
+  catch (e) { res.status(503).json({ error: String(e.message || e) }); }
 });
 
 // INTERESADOS EN UNA PREVENTA (hoy: las alfombras 3D para Tesla) para el cuadro
@@ -978,6 +987,7 @@ app.listen(PORT, () => {
   // Sincronización automática del catálogo con la API de Mercado Libre cada 30 min
   // (y además se fuerza una sync inmediata después de cada venta que baja stock).
   programarSync(0.5);
+  programarAvisoVuelta(); // 12/01: escribe a los que lo pidieron en la licencia
   // Memoria de conversaciones (Neon) + aprendizaje: cargar lo guardado y programar
   // el análisis diario con Gemini (gratis).
   cargarConversaciones();
