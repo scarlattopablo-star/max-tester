@@ -37,11 +37,21 @@ test("cubreasiento de un auto de la lista: SÍ HAY, sin 'no tenemos' ni 'a medid
 });
 
 test("Corsa / Virtus: ni 'qué auto es' ni la alfombra — SÍ HAY", async () => {
-  for (const auto of ["Chevrolet Corsa", "Volkswagen Virtus", "Nissan March"]) {
-    const ctx = { _turno: {}, _ultimoUsuario: `cubreasientos para ${auto}`, dichoPorElCliente: `cubreasientos para ${auto}` };
-    const r = await ejecutarHerramienta("consultar_precio", { producto: "cubreasiento", modelo: auto }, ctx);
-    assert.equal(r.stockSinPublicar, auto, JSON.stringify(r).slice(0, 300));
-    assert.equal(ctx._turno.stockSinPublicar, auto);
+  // El escenario es "no está publicado en ML". Al 21 dic 2026 Corsa y Virtus SÍ lo están,
+  // así que se sacan del catálogo acá y el test no depende del snapshot del repo.
+  process.env.CATALOGO_SIN_DISCO = "1";
+  const { productos, actualizarCatalogo } = await import("./catalogo_vivo.js");
+  const reales = productos();
+  actualizarCatalogo(reales.filter((p) => /alfombra/i.test(p.n) || !/corsa|virtus|march/i.test(p.n)), "prueba");
+  try {
+    for (const auto of ["Chevrolet Corsa", "Volkswagen Virtus", "Nissan March"]) {
+      const ctx = { _turno: {}, _ultimoUsuario: `cubreasientos para ${auto}`, dichoPorElCliente: `cubreasientos para ${auto}` };
+      const r = await ejecutarHerramienta("consultar_precio", { producto: "cubreasiento", modelo: auto }, ctx);
+      assert.equal(r.stockSinPublicar, auto, JSON.stringify(r).slice(0, 300));
+      assert.equal(ctx._turno.stockSinPublicar, auto);
+    }
+  } finally {
+    actualizarCatalogo(reales, "prueba");
   }
 });
 

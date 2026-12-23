@@ -1136,6 +1136,14 @@ function herramientaDeCubreasiento(nombre, input, ctx) {
   return hablaDeCubreasientos(delInput);
 }
 
+// Publicaciones que MEZCLAN alfombra y cubreasiento ("Alfombra Strada + Cubreasiento Cuero
+// Ecologic"): preguntando por la alfombra, Max cotizaba el cubreasiento (23 dic 2026).
+// Mientras los cubreasientos los atienda el equipo, no aparecen en ninguna búsqueda.
+export function sinCubreasientosDeOtros(lista) {
+  if (!cubreasientosAlEquipoActivo()) return lista;
+  return (lista || []).filter((p) => !/cubre\s*asiento|\basientos?\b/.test(_normTxt(p.nombre || p.n)));
+}
+
 // Un aviso al equipo por charla cada 3 h (lo mismo que dura la pausa al derivar): si
 // el cliente sigue escribiendo, no se le llena el WhatsApp al asesor.
 const _cubreasientoDerivado = new Map(); // chatId -> ms
@@ -2631,7 +2639,7 @@ async function _ejecutarHerramienta(nombre, input, ctx = {}) {
       // Va ANTES de buscar: ver el comentario de preventaTesla().
       const pvPrecio = preventaTesla(consulta, ctx._ultimoUsuario);
       if (pvPrecio) return pvPrecio;
-      let encontrados = porCarroceria(buscarPrecio(consulta), ctx);
+      let encontrados = porCarroceria(sinCubreasientosDeOtros(buscarPrecio(consulta)), ctx);
       if (!encontrados.length) return { ...sinStockOInexistente(consulta, ctx._ultimoUsuario, ctx._recientesMax) };
       const hibPrecio = yuanProHibrida(encontrados, consulta, ctx);
       if (hibPrecio?.sinNada) return hibPrecio.sinNada;
@@ -2698,7 +2706,7 @@ async function _ejecutarHerramienta(nombre, input, ctx = {}) {
       // Mandar una foto ES cotizar (el pie lleva el precio), asi que el mismo freno.
       const pvFoto = preventaTesla(consulta, ctx._ultimoUsuario);
       if (pvFoto) return { ok: false, ...pvFoto };
-      let hallados = porCarroceria(buscarPrecio(consulta), ctx);
+      let hallados = porCarroceria(sinCubreasientosDeOtros(buscarPrecio(consulta)), ctx);
       // Solo cuando NO hay nada del producto miramos si está agotado o si no lo
       // trabajamos: si hay productos pero ninguno tiene foto, es otro problema.
       if (!hallados.length) return { ok: false, ...sinStockOInexistente(consulta, ctx._ultimoUsuario, ctx._recientesMax) };

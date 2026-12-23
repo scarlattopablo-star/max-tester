@@ -161,3 +161,14 @@ test("el teléfono fijo sale SOLO si el cliente lo pide (captura del Ford Falcon
     assert.match(r.texto, /2901 5588/, pide);
   }
 });
+
+test("preguntando por la alfombra no aparece el combo con cubreasiento", async () => {
+  for (const auto of ["fiat strada", "toyota hilux"]) {
+    for (const [tool, input] of [["consultar_precio", { modelo: `alfombra ${auto}` }], ["enviar_foto", { producto: `alfombra ${auto}` }]]) {
+      const r = await ejecutarHerramienta(tool, input, ctxDe(`alfombra bandeja para ${auto} doble cabina, cuanto sale?`));
+      const nombres = [...(r.resultados || []), ...(r.fotos || [])].map((x) => x.nombre);
+      assert.ok(nombres.length, `${tool} ${auto}: ${JSON.stringify(r).slice(0, 300)}`);
+      assert.ok(!nombres.some((n) => /asiento/i.test(n)), nombres.join(" | "));
+    }
+  }
+});
