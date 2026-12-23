@@ -41,12 +41,20 @@ export const DIAS_CERRADO = {};
 export const LICENCIA = {
   desde: "2026-12-24",
   hasta: "2027-01-11",
-  antes: "Te informamos que estaremos cerrados por licencia desde el 24/12 al 11/01/27.",
-  durante: "Te informamos que estamos cerrados por licencia desde el 24/12 al 11/01/27.",
+  vuelta: "12/01",
+  // Desde el cierre del último día abierto (23/12, 18:00 en Uruguay = 21:00 UTC) no
+  // contesta nadie del equipo: ahí empieza licenciaEnCurso().
+  sinEquipoDesde: Date.UTC(2026, 11, 23, 21),
+  antes: "Te informamos que estaremos cerrados por licencia desde el 24/12 al 11/01/27. Podés dejarnos tu pedido por acá igual.",
+  durante: "Te informamos que estamos cerrados por licencia desde el 24/12 al 11/01/27. Podés dejarnos tu pedido por acá y lo preparamos a la vuelta.",
 };
 for (let t = Date.parse(LICENCIA.desde); t <= Date.parse(LICENCIA.hasta); t += 86400000) {
   DIAS_CERRADO[new Date(t).toISOString().slice(0, 10)] = "licencia";
 }
+const _diaUy = (ms) => new Date(ms - 3 * 3600 * 1000).toISOString().slice(0, 10);
+// ¿Hoy el equipo está de licencia? Todo lo especial de la licencia cuelga de acá: el
+// 12/01 da false y Max vuelve solo a trabajar como siempre (pedido de Pablo).
+export const licenciaEnCurso = (ahora = Date.now()) => ahora >= LICENCIA.sinEquipoDesde && _diaUy(ahora) <= LICENCIA.hasta;
 
 // ───────────────────────────────────────────────────────────────────
 // ENVÍOS — se hacen ÚNICAMENTE por DAC (agencia de encomiendas).
