@@ -11,7 +11,7 @@ import { saludoInicial } from "./cerebro.js";
 import { reiniciar, historial, agregar, cargarConversaciones, ultimasConversaciones, conversacionesEntre, reclamarTareaUnica } from "./memoria.js";
 import { cargarLecciones, programarAprendizaje, analizarAhora, estadoAprendizaje } from "./aprendizaje.js";
 import { sleep, delayEscritura } from "./humano.js";
-import { programarSync, haySyncML, ultimaSync, sincronizar } from "./sync_ml.js";
+import { programarSync, haySyncML, ultimaSync, sincronizar, diagnosticoPausadas } from "./sync_ml.js";
 import { infoCatalogo, productos, agotados } from "./catalogo_vivo.js";
 import { esperasPendientes, listarPreventas, estadoPreventas, hayEsperas } from "./esperas.js";
 import { hayMercadoPago } from "./pagos.js";
@@ -845,6 +845,14 @@ app.get("/api/ml/quien", async (req, res) => {
   const token = process.env.NOTIFY_TOKEN;
   if (!token || auth !== `Bearer ${token}`) return res.status(401).json({ error: "no autorizado" });
   res.json(await infoUsuarioML());
+});
+
+// Diagnóstico (solo lectura): por qué ML da publicaciones como pausadas.
+app.get("/api/ml/pausadas", async (req, res) => {
+  const auth = req.headers.authorization || "";
+  const token = process.env.NOTIFY_TOKEN;
+  if (!token || auth !== `Bearer ${token}`) return res.status(401).json({ error: "no autorizado" });
+  try { res.json(await diagnosticoPausadas()); } catch (e) { res.status(503).json({ ok: false, error: String(e.message || e) }); }
 });
 
 // Ventas hechas DENTRO de Mercado Libre entre dos fechas ISO (para el reporte

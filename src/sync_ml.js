@@ -12,7 +12,7 @@
 //   ML_CLIENT_SECRET -> Secret key de esa aplicación
 // Sin credenciales, la sincronización se salta (el bot sigue con el snapshot).
 import "./env.js";
-import { actualizarCatalogo, infoCatalogo, iniciarEsperaSync, marcarCatalogoFresco } from "./catalogo_vivo.js";
+import { productos, actualizarCatalogo, infoCatalogo, iniciarEsperaSync, marcarCatalogoFresco } from "./catalogo_vivo.js";
 import { SELLER_ML_ID, DEMORAS_MANUALES } from "./config.js";
 import { tokenUsuario } from "./ml_user.js";
 
@@ -230,7 +230,7 @@ async function idsPorEstado(tk, estado = "active") {
 }
 
 // Activas + pausadas. Desde el 23 dic 2026 ML le contesta 200 con la lista VACÍA al
-// token de la aplicación aunque las publicaciones siguen activas: en ese caso se
+// token de la aplicación (y ese día también al del vendedor: figuraban todas pausadas). Si pasa, se
 // vuelve a pedir con el token del VENDEDOR. `quien` sale en /api/estado.
 export async function listarIds(tk, tokenVendedor = tokenUsuario) {
   const listar = (t) => Promise.all([
@@ -387,6 +387,35 @@ async function viaSitesSearch(tk) {
     if (!body.results || body.results.length < 50) break;
   }
   return items;
+}
+
+// ── Diagnóstico de pausadas (23 dic 2026: ML pasó a "0 activas y 740 pausadas") ──
+// SOLO LECTURA. Mira la cuenta y, de lo que Max tiene como vendible, cómo está hoy cada
+// publicación en ML: estado, motivo (sub_status), stock y cuándo cambió por última vez.
+export async function diagnosticoPausadas() {
+  const tkV = await tokenUsuario();
+  if (!tkV) return { ok: false, motivo: "no hay token de vendedor" };
+  const leer = async (ruta) => {
+    const r = await fetch(`${API}${ruta}`, { headers: { Authorization: `Bearer ${tkV}` } });
+    const b = await r.json().catch(() => ({}));
+    return r.ok ? b : { _error: `${r.status} ${b.message || b.error || ""}`.trim() };
+  };
+  const me = await leer("/users/me");
+  const cuenta = me._error ? me : { id: me.id, estado: me.status, tags: me.tags };
+  const conteo = {};
+  await Promise.all(["active", "paused", "closed", "under_review", "inactive"].map(async (s) => {
+    const b = await leer(`/users/${SELLER_ML_ID}/items/search?status=${s}&limit=1`);
+    conteo[s] = b._error || b.paging?.total;
+  }));
+  const ids = productos().map((p) => p.id);
+  const items = [];
+  for (let i = 0; i < ids.length; i += 10) {
+    items.push(...await Promise.all(ids.slice(i, i + 10).map(async (id) => {
+      const b = await leer(`/items/${id}?attributes=id,title,status,sub_status,available_quantity,last_updated,tags`);
+      return b._error ? { id, error: b._error } : { id, n: b.title, estado: b.status, motivo: b.sub_status, stock: b.available_quantity, cambio: b.last_updated, tags: b.tags };
+    })));
+  }
+  return { ok: true, cuenta, conteo, items };
 }
 
 let _achiqueVisto = null;
