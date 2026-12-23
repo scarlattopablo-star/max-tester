@@ -53,7 +53,7 @@ export async function procesarMensaje({ chatId, texto, canal = "whatsapp", image
       if (id) archivos.push(/^data:application\/pdf/i.test(dataUri) ? `[comprobante-pdf #${id}]` : `[comprobante #${id}]`);
     }
     const conArchivo = !!(imagenes || []).length || /\[El cliente te mand[oó] un archivo/i.test(String(texto || ""));
-    const respuesta = await responderEnLicencia({ texto, previo, contacto, canal, conArchivo });
+    const respuesta = responderEnLicencia({ texto, previo, conArchivo });
     agregar(chatId, "user", [texto, ...archivos].filter(Boolean).join(" ") || "[el cliente mandó un archivo]");
     agregar(chatId, "assistant", respuesta);
     // Un PDF ya lo registra solo avisos_equipo.js como comprobante. Una FOTO puede ser un

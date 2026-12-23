@@ -1,7 +1,7 @@
 // LICENCIA DEL LOCAL: Max NO vende, solo avisa (Pablo, 23 dic 2026).
-// "Max ya no puede tomar más pedidos a partir de ahora. Cuando le piden cosas o quieren
-// comprar o lo que sea es avisar de la licencia. Y en el caso de que el cliente quiera,
-// el día que volvemos, que le mande un mensaje."
+// Lo único que contesta es que estamos de licencia y que no se toman pedidos hasta la
+// vuelta. Unas horas ofreció además escribirle al cliente el 12/01; Pablo lo sacó el mismo
+// 23/12. A quien ya había dicho que sí se le cumple (avisarVuelta, más abajo).
 //
 // Mientras dura (licenciaEnCurso, config.js) contesta el CÓDIGO, sin pasar por la IA: así
 // no puede cotizar, tomar un pedido ni pasar un link de pago. El 12/01 se apaga solo y
@@ -9,7 +9,6 @@
 import { neon } from "@neondatabase/serverless";
 import "./env.js";
 import { LICENCIA, licenciaEnCurso } from "./config.js";
-import { anotarEspera } from "./esperas.js";
 import { aWaId, enviarPlantillaMeta, enviarTextoMeta, metaConfigurado } from "./meta_api.js";
 import { agregar } from "./memoria.js";
 import { dijoQueTransfirio } from "./ws_mensaje.js";
@@ -18,77 +17,36 @@ export const ID_ESPERA = `LICENCIA:${LICENCIA.hasta}`;
 const PLANTILLA = "volvimos_licencia_max";
 
 // La frase es la que pasó Pablo. Desde el 24/12 dice "estamos" (ver segunLaFecha).
-const CERRADO = "estaremos cerrados por licencia desde el 24/12 al 11/01/27";
-const VOLVEMOS = "Volvemos el martes 12/01";
+const CERRADO = "estaremos cerrados por licencia desde el 24/12 al 11/01/27 y no se toman pedidos hasta la vuelta, el martes 12/01";
 export const TXT = {
-  aviso: `¡Hola! Gracias por escribir a La Casa del Cubreasiento. Te informamos que ${CERRADO} y ya no estamos tomando pedidos. ${VOLVEMOS}.`,
-  oferta: "¿Querés que te escribamos ese día para atenderte? Respondé SÍ y te anoto.",
-  repite: `Te recordamos que ${CERRADO} y ya no estamos tomando pedidos. ${VOLVEMOS}.`,
-  anotado: "¡Listo, quedaste anotado! El martes 12/01 te escribimos por acá para atenderte. ¡Felices fiestas!",
-  yaAnotado: "Ya quedaste anotado: el martes 12/01 te escribimos por acá para atenderte. Hasta ese día no estamos tomando pedidos. ¡Felices fiestas!",
-  noQuiere: `Perfecto, no te escribimos. ${VOLVEMOS}: cuando quieras, escribinos por acá. ¡Felices fiestas!`,
-  fallo: `No pude anotarte en este momento. ${VOLVEMOS}: escribinos ese día por acá y te atendemos.`,
+  aviso: `¡Hola! Gracias por escribir a La Casa del Cubreasiento. Te informamos que ${CERRADO}.`,
+  repite: `Te recordamos que ${CERRADO}.`,
   archivo: "Recibí tu archivo y queda guardado para el equipo, que lo revisa a partir del 12/01.",
   pago: "Si ya hiciste un pago, mandame el comprobante por acá: queda guardado y el equipo lo revisa a partir del 12/01.",
 };
-// Todo lo que dijo Max en la licencia lleva alguna de estas marcas.
-const _DE_LICENCIA = /por licencia|quedaste anotado|no te escribimos|a partir del 12\/01|No pude anotarte/i;
-
-const plano = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").trim();
-// Las notas del sistema ("[Contexto: … anuncio …]") no las escribió el cliente.
-const dicho = (s) => plano(String(s || "").replace(/\[[^\]]*\]/g, " "));
-
-const _NO = /^(no|nop|nah)([\s,.!]+(muchas )?(gracias|hace falta|por ahora|es necesario|quiero|deja|esta bien|te preocupes).*)?[\s.!]*$|no (me )?(escriban|avisen|manden|hace falta|es necesario)/;
-const _SI_FUERTE = /\b(avis(a|ar|en)me|(me )?avis(as|an)\b|escrib(i|ir|an)me|mand(a|en)me (un )?(mensaje|aviso)|anot(a|ar|en)me)/;
-const _SI = /^(si+|sip|sii+|dale|ok|oka|okey|oki|bueno|claro|obvio|de una|perfecto|genial|barbaro|por favor|porfa|me gustaria|👍.*)([\s,.!👍🙏]+(si|dale|por favor|porfa(vor)?|gracias|muchas|claro|obvio|quiero|me|avis|anot|escrib|mand|genial|perfecto|bueno|buenisimo|de una|esta bien|gustaria).*)?[\s.!👍🙏]*$/u;
-
-export function quiereAviso(texto, seLoOfrecio) {
-  const t = dicho(texto);
-  if (!t || _NO.test(t)) return false;
-  return _SI_FUERTE.test(t) || (seLoOfrecio && _SI.test(t));
-}
+// Todo lo que dijo Max en la licencia lleva alguna de estas marcas (las tres últimas, de
+// cuando ofrecía escribir a la vuelta). El mensaje del 12/01 dice "de LA licencia": no entra.
+const _DE_LICENCIA = /por licencia|a partir del 12\/01|quedaste anotado|no te escribimos|No pude anotarte/i;
 
 /** Hoy "estaremos cerrados"; ya empezada la licencia, "estamos cerrados". */
 export const segunLaFecha = (texto, ahora = Date.now()) =>
   new Date(ahora - 3 * 3600 * 1000).toISOString().slice(0, 10) >= LICENCIA.desde ? texto.replace("estaremos cerrados", "estamos cerrados") : texto;
 
-/** Respuesta de Max mientras dura la licencia. `anotar` y `ahora` se inyectan en los tests. */
-export async function responderEnLicencia(datos, anotar = anotarEspera, ahora = Date.now()) {
-  return segunLaFecha(await _responder(datos, anotar), ahora);
-}
-async function _responder({ texto = "", previo = [], contacto = {}, canal = "whatsapp", conArchivo = false }, anotar) {
-  const deMax = (previo || []).filter((m) => m.role === "assistant").map((m) => String(m.content || ""));
-  const ultimo = deMax[deMax.length - 1] || "";
-  const yaAviso = deMax.some((t) => _DE_LICENCIA.test(t));
-  const decision = [...deMax].reverse().find((t) => /quedaste anotado|no te escribimos/i.test(t)) || "";
-  const anotado = /quedaste anotado/i.test(decision);
-  const puedeAvisar = canal !== "web" && !!contacto?.tel; // sin teléfono no hay a quién escribirle
-  const juntar = (...p) => p.filter(Boolean).join("\n\n");
-  const oferta = puedeAvisar && !decision ? TXT.oferta : "";
-
-  if (conArchivo) return juntar(TXT.archivo, yaAviso ? "" : TXT.aviso, oferta);
-  if (dijoQueTransfirio(texto)) return juntar(TXT.pago, yaAviso ? "" : TXT.aviso, oferta);
-  if (puedeAvisar && !anotado && quiereAviso(texto, ultimo.includes(TXT.oferta) || /no te escribimos/i.test(ultimo))) {
-    const r = await anotar({ telefono: contacto.tel, itemId: ID_ESPERA, titulo: "vuelta de la licencia", nombre: contacto.nombre || "" });
-    if (!r?.ok) return TXT.fallo;
-    return yaAviso ? TXT.anotado : juntar(TXT.aviso, TXT.anotado);
-  }
-  if (_NO.test(dicho(texto)) && (ultimo.includes(TXT.oferta) || anotado)) {
-    if (anotado) await cancelarAviso(contacto.tel);
-    return TXT.noQuiere;
-  }
-  if (anotado) return TXT.yaAnotado;
-  return juntar(yaAviso ? TXT.repite : TXT.aviso, oferta);
+/** Respuesta de Max mientras dura la licencia. `ahora` se inyecta en los tests. */
+export function responderEnLicencia({ texto = "", previo = [], conArchivo = false }, ahora = Date.now()) {
+  const yaAviso = (previo || []).some((m) => m.role === "assistant" && _DE_LICENCIA.test(String(m.content || "")));
+  const pago = conArchivo ? TXT.archivo : dijoQueTransfirio(texto) ? TXT.pago : "";
+  const aviso = yaAviso ? (pago ? "" : TXT.repite) : TXT.aviso;
+  return segunLaFecha([pago, aviso].filter(Boolean).join("\n\n"), ahora);
 }
 
 /** Después de la licencia, lo que Max dijo en esos días no puede confundirlo. */
 export function sinCharlaDeLicencia(previo = [], ahora = Date.now()) {
   if (licenciaEnCurso(ahora)) return previo;
-  const fijos = Object.values(TXT);
-  return (previo || []).filter((m) => m.role !== "assistant" || !fijos.some((t) => String(m.content || "").replace("estamos cerrados", "estaremos cerrados").includes(t)));
+  return (previo || []).filter((m) => m.role !== "assistant" || !_DE_LICENCIA.test(String(m.content || "")));
 }
 
-// ── El día de la vuelta: mensaje a los que dijeron que sí ─────────────────────
+// ── El día de la vuelta: mensaje a los que YA habían dicho que sí ─────────────────────
 let _sql = null;
 function sql(strings, ...vals) {
   if (!_sql) _sql = neon(process.env.DATABASE_URL);
